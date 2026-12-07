@@ -57,7 +57,7 @@ This document records the design decisions of versenv. The comments in the code 
 
 ### Contract of the unique section
 
-A script opts in to verification by defining:
+Every script defines:
 
 - `ProgramChecksums`: prints the table. `checksums/update.sh` generates it.
 - `ProgramDownloadURL <version>`: prints the URL of the artifact for this OS and architecture.
@@ -66,8 +66,6 @@ A script opts in to verification by defining:
 - `ProgramExec <args>...` (optional): runs the program instead of the default `exec`.
 
 `checksums/update.sh` sources the script in a subshell and calls `ProgramDownloadURL` and `ProgramChecksumFileURL` once for each OS and architecture with `uname` replaced, so they must take the OS and architecture from `uname -s` and `uname -m` only.
-
-A script without `ProgramChecksums` keeps the old behavior and runs without verification. This is a transition: every script gets a table, and then the old path goes away.
 
 ### Updating the tables
 
