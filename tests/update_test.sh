@@ -91,6 +91,8 @@ hashicorp_fingerprint=$(cat "${VERSENV_TEST_FIXTURES:?}/fingerprint")
 HashicorpIndexURL() { echo "file://${VERSENV_TEST_UPSTREAM:?}/${1:?}/index.html"; }
 # The tool named "sidecar" takes the sha256 from the checksum file next to each artifact.
 ScriptSidecarSuffix() { [[ "${1:?}" != sidecar ]] || echo .sha256; }
+# The tool named "published" takes the published time from a file next to its artifacts, as aws does.
+ScriptPublishedURL() { [[ "${1:?}" != published ]] || echo "file://${VERSENV_TEST_UPSTREAM:?}/published/${2:?}/published"; }
 embed_count="${VERSENV_TEST_EMBED_COUNT:-100}"
 Main "$@"
 EOF
@@ -309,13 +311,13 @@ EOF
   chmod +x "${work:?}/repo/bin/${1:?}"
 }
 
-# SetupScripts creates a repository with bin/sums, bin/sidecar, bin/download and bin/unsupported, and an upstream
+# SetupScripts creates a repository with bin/sums, bin/sidecar, bin/download, bin/published and bin/unsupported, and an upstream
 # that lists only an unstable version, which has no files.
 SetupScripts() {
   local tool
   rm -rf "${work:?}/repo" "${work:?}/upstream" "${work:?}/summary.md"
   mkdir -p "${work:?}/repo/bin" "${work:?}/repo/checksums"
-  for tool in sums sidecar download unsupported; do
+  for tool in sums sidecar download published unsupported; do
     FakeScript "${tool:?}"
     mkdir -p "${work:?}/upstream/${tool:?}"
     echo 2.0.0-rc1 >"${work:?}/upstream/${tool:?}/versions"
@@ -468,6 +470,25 @@ if ExpectSuccess; then
   if grep -Fq "download 1.0.0" "${work:?}/err"; then
     Fail "considered 1.0.0"
   fi
+fi
+
+TestCase "published: takes the published time from the file that ScriptPublishedURL names"
+SetupScripts
+# The artifacts of 1.0.0 are old, but the release is young. Those of 1.1.0 are young, but the release is old.
+PublishFake published 1.0.0 old linux_amd64
+: >"${work:?}/upstream/published/1.0.0/published"
+PublishFake published 1.1.0 young linux_amd64
+: >"${work:?}/upstream/published/1.1.0/published"
+MakeOld "${work:?}/upstream/published/1.1.0/published"
+# 1.2.0 has artifacts, but upstream has not released it.
+PublishFake published 1.2.0 old linux_amd64
+Run -- published
+if [[ "${status}" -ne 3 ]]; then
+  Fail "exit status ${status}, expected 3"
+else
+  ExpectTSV published "$(Row 1.1.0 "$(SumOf published 1.1.0 fake_linux_amd64.tar.gz)")"
+  grep -Fq "skip published 1.0.0: published at" "${work:?}/err" || Fail "1.0.0 was not skipped as young"
+  grep -Fq "skip published 1.2.0: upstream has no artifact for it" "${work:?}/err" || Fail "1.2.0 was not skipped as missing"
 fi
 
 TestCase "fails when bin/<tool> gives no download URL for any platform"

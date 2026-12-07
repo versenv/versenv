@@ -42,7 +42,7 @@ High 。署名鍵が漏れた可能性があり、 GPG 署名の検証では侵�
 - [x] 検証済みの印が無い cache は 1 回だけ取り直して照合する
 - [x] 改ざんした成果物の拒否・表に無い版・ cooldown ・印の無い cache を、 local の fixture で検査する test がある (`/bin/bash` 3.2 でも通る)
 - [ ] 週 1 回の定期実行の CI が、公開から 7 日経った版を表に加える PR を作る (自動 merge しない)
-- [ ] 残り 21 本も表を持つ
+- [x] 残り 21 本も表を持つ
 - [x] README と SPEC.md を更新する
 
 ## 解決方法
@@ -104,3 +104,27 @@ SPEC.md を参照。
   - sccache: 0.2.15 より前の版は、 `bin/sccache` が指す名前の成果物が無く表に入らない
   - この型の行は platform ごとの sha256 を並べる。 Apple silicon 向けの build が無い版 (helm 3.4.0 など) は、 darwin arm64 では download が 404 で失敗する (旧 script と同じ)
   - 表の作成にかかった時間: sccache 456 秒、 helm 1195 秒、 kubectl 2383 秒。版ごとに 4 platform の checksum file を取得するため、毎週の再照合もこの型が長い
+- 2026-12-08 04:45: checksum を公開していない 7 本 (arcgen ・ aws ・ ddlctl ・ direnv ・ ghq ・ protoc ・ typos) を、成果物そのものの sha256 を固定する型にした
+  - 表: arcgen 6 行 (0.0.6 〜 0.0.11) 、 ddlctl 9 行 (0.0.3 〜 0.0.17) 、 direnv 59 行 (2.4.0 〜 2.38.2) 、 ghq 72 行 (0.7.1 〜 1.12.0) 、 protoc 79 行 (21.0 〜 36.2) 、 typos 94 行 (1.25.0 〜 1.52.2) 、 aws 96 行 (2.36.0 〜 2.42.7)
+  - typos: crate-ci/typos には `typos-dict-v*` ・ `varcon-core-v*` ・ `dictgen-v*` など、同じ repo の別の crate の tag もある。旧 script の版一覧はこれらも typos の版として拾っていたため、 `refs/tags/v` で始まる tag だけを見るよう直した。最初に作った表は誤った一覧の最新 100 版から作られ、最古が 1.31.2 だった。表の最古の版は以後の記録の下限になるため、 tsv を消して作り直した
+  - protoc: protobuf の repo には、 protoc の zip が無い 5.x ・ 6.x の tag (言語 runtime の版) もある。最新 100 版の枠の一部をこれらが占めるため、表は 21.0 からになった
+  - direnv: 2.38.0 は tag だけで release が無く、表に入らない
+  - Apple silicon 向けの build が無い版 (direnv 2.25.0 より前、 ghq 1.2.1 より前) の行は、上流にある platform の sha256 だけを持つ。 darwin arm64 では download が 404 で失敗する (旧 script と同じ)
+  - aws (aws-cli):
+    - 旧 script と同じく、 tag の source archive を `./configure --with-download-deps` ・ `make` ・ `make install` で build する。表は archive の sha256 を固定する。 build は archive 内の `requirements/download-deps/*-lock.txt` を `pip install -r` で入れ、 lock file の各 package は `--hash=sha256:...` を持つため、 pip は hash の検査 mode で依存を検証する
+    - archive を zip から tar.gz に変えた。 Homebrew の `Formula/a/awscli.rb` も同じ tar.gz の URL を sha256 で固定しており、 GitHub が tar.gz の生成方法を変えれば広く壊れるため、 zip より変わりにくいと判断した (推測) 。同じ tag の tar.gz を 2 回取得し、 sha256 が一致することは確かめた
+    - Homebrew の `Formula/a/awscli.rb` の直近 60 commit に記録された 2.39.1 〜 2.42.7 の 23 版の sha256 が、表とすべて一致した。 Homebrew が記録した時点から今日まで、 archive が変わっていないことの裏付けになる
+    - codeload.github.com の応答には `Last-Modified` が無い。公開日時には、 AWS が同じ版で公開する `https://awscli.amazonaws.com/awscli-exe-linux-x86_64-<version>.zip` の `Last-Modified` を使う (`checksums/update.sh` の `ScriptPublishedURL`)
+    - `configure` は 2.10.0 からある。それより前の版は build できない (表の 96 版はすべて 2.36.0 以降)
+    - 実際に build して実行した: macOS arm64 (Python 3.15) で表の既定の版 2.42.7 を 41 秒、 Linux aarch64 (`debian:latest` 、 Python 3.13) で 2.43.0 を 70 秒
+    - GitHub が source archive の生成方法を変えると全行が不一致になる。この型は記録済みの行を毎週は再照合しないため、気付くのは利用者の失敗による
+  - GitHub の release の asset には、 GitHub が upload 時に計算した sha256 (`digest`) が付く。ただし 2025-06 ごろより後に upload された asset だけで、 release 単位で arcgen 0/24 ・ ddlctl 3/25 ・ direnv 4/66 ・ ghq 10/85 ・ protoc 32/224 ・ typos 62/307 にしかない。 GitHub が upload された file から計算する値で、 file が差し替えられれば値も変わるため、信頼の根拠は download した値と変わらない。使えば download を省けるが、今回は使わない (使うかは未決。使うなら別 PR)
+  - 表の作成にかかった時間: aws 約 710 秒 (版ごとに約 20 MB の archive を download する) 、 typos 約 1583 秒
+  - PR: https://github.com/versenv/versenv/pull/58 (https://github.com/versenv/versenv/pull/57 の上に積む)
+  - 既知の制限: aws の公開日時は installer から取り、 archive の元になる tag からは取らない。 AWS が installer を公開した後に aws-cli の tag が付け替えられると、 `checksums/update.sh` は付け替えから 7 日を待たずに新しい archive を記録する。記録済みの行は影響を受けない (付け替え後の archive は照合で失敗する) 。 PR の Remark に書いた
+- 2026-12-08 04:58: 週次の workflow と同じ処理を手元で全 tool に対して実行し、 3139 秒 (約 52 分) で終わった。 workflow の timeout (120 分) に収まる
+- 2026-12-08 05:00: 利用側の自動化との相互作用 (利用側の repo で terraform の script を差し替えた時に確かめた)
+  - 利用側に、 `terraform versenv stables | tail -n 1` を最新版とみなして `TERRAFORM_VERSION` を書き換える定期 job がある場合、表に無い新しい版を `TERRAFORM_CHECKSUM` で例外的に使っている間は、表の最新版への downgrade を提案する (実測: 1.17.3 を使っている状態で 1.17.2 を返した)
+  - 表は script に埋め込まれるため、 script を更新しない限り、その job は表の最新版より先へ上げない
+  - その job で `versenv self-update` した script を実行すると、 versenv の main が侵害された時に、その script が利用側の CI の secret (PR を作る token など) を持って動く。 bot が作る PR の CI (terraform plan など) でも、 review の前に実行される。 self-update は、人が実行して review する PR で行うのが安全
+  - README に利用側への注意として書くかは未決

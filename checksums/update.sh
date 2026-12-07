@@ -18,7 +18,8 @@
 # version of a tool has no artifact upstream, which happens when upstream renames its artifacts; 1 on an error.
 #
 # A tsv row is "<version>\t<published epoch>\t<published at>\t<sha256>[\t<sha256>...]", sorted by version.
-# The published time is the latest Last-Modified time of the pinned artifacts when the row was first recorded.
+# The published time is the latest Last-Modified time of the pinned artifacts when the row was first recorded,
+# or of the file that ScriptPublishedURL names instead.
 # A row is written once. A later run fails when upstream has a sha256 digest that the row does not list,
 # so that a maintainer looks into it; this script never rewrites a recorded row.
 #
@@ -271,9 +272,22 @@ ScriptPinnedURLs() {
   done
 }
 
+# ScriptPublishedURL <tool> <version> prints the URL of a file whose Last-Modified time is the published time,
+# for a tool whose pinned artifacts have no Last-Modified time.
+ScriptPublishedURL() {
+  case "${1:?}" in
+  # GitHub generates the source archive that bin/aws pins on each request, without Last-Modified.
+  # AWS publishes an installer of each version when it releases the version.
+  aws) echo "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-${2:?}.zip" ;;
+  esac
+}
+
 ScriptPublished() {
   local urls
-  urls=$(ScriptPinnedURLs "${1:?}" "${2:?}") || exit 1
+  urls=$(ScriptPublishedURL "${1:?}" "${2:?}")
+  if [[ -z "${urls}" ]]; then
+    urls=$(ScriptPinnedURLs "${1:?}" "${2:?}") || exit 1
+  fi
   # shellcheck disable=SC2086
   LatestModified ${urls}
 }
