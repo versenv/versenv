@@ -43,7 +43,7 @@ High 。署名鍵が漏れた可能性があり、 GPG 署名の検証では侵�
 - [x] 改ざんした成果物の拒否・表に無い版・ cooldown ・印の無い cache を、 local の fixture で検査する test がある (`/bin/bash` 3.2 でも通る)
 - [ ] 週 1 回の定期実行の CI が、公開から 7 日経った版を表に加える PR を作る (自動 merge しない)
 - [ ] 残り 21 本も表を持つ
-- [ ] README と SPEC.md を更新する
+- [x] README と SPEC.md を更新する
 
 ## 解決方法
 
