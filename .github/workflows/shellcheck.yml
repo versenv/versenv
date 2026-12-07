@@ -74,4 +74,4 @@ jobs:
       - name: Run shellcheck
         working-directory: ${{ env.WORKDIR }}
         run: |
-          shellcheck bin/*
+          shellcheck bin/* checksums/update.sh tests/*.sh tests/fixtures/hashicorp/generate.sh

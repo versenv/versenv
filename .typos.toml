@@ -2,6 +2,9 @@
 extend-exclude = [
   ".tmp",
   ".typos.toml",
+  "checksums/*.tsv", # sha256 digests
+  "checksums/keys/", # public keys
+  "tests/fixtures/", # keys and signatures
 ]
 
 [default.extend-words]

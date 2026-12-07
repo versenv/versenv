@@ -10,6 +10,11 @@ ignorePaths:
   - ".bin/**"
   - ".git/**"
   - ".tmp/**"
+  - "checksums/*.tsv" # sha256 digests
+  - "checksums/keys/**" # public keys
+  - "tests/fixtures/**" # keys and signatures
+ignoreRegExpList:
+  - "\\b[0-9a-f]{64}\\b" # sha256 digests
 words:
   - aarch # aarch64 architecture
   - AWSCLI # AWS CLI
@@ -17,6 +22,7 @@ words:
   - CEFF # a part of color code
   - cntrl # shell character class [:cntrl:]
   - ddlctl # https://github.com/hakadoriya/ddlctl
+  - dearmor # gpg --dearmor
   - direnv # https://github.com/direnv/direnv
   - dlmno # getopts optstring
   - dotenv # .env
@@ -26,14 +32,22 @@ words:
   - elif # shell keyword
   - envrc # https://github.com/direnv/direnv
   - esac # shell keyword
+  - fixdate # IMF-fixdate (RFC 9110)
   - ginokent # https://github.com/ginokent
+  - gnupg # GnuPG
   - golangci # https://github.com/golangci/golangci-lint
+  - gpgconf # GnuPG tool
+  - gpgv # GnuPG signature verifier
   - hakadoriya # https://github.com/hakadoriya
+  - hashicorp # https://github.com/hashicorp
+  - homedir # gpg --homedir
   - logsh # shell logging function
   - msvc # x86_64-pc-windows-msvc
   - ocation # [Ll]ocation
+  - pinentry # gpg --pinentry-mode
   - protoc # Protocol Buffers compiler
   - sccache # https://github.com/mozilla/sccache
   - tflint # https://github.com/terraform-linters/tflint
   - tlsv # TLS version option
+  - validsig # gpg status VALIDSIG
   - versenv # https://github.com/versenv/versenv

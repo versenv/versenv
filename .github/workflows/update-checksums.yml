@@ -1,0 +1,80 @@
+name: update-checksums
+
+# Records new versions in checksums/ and the checksum tables in bin/, and opens a pull request.
+# A maintainer reviews and merges it. This workflow never merges.
+
+on:
+  schedule:
+    # Monday 00:00 UTC (09:00 JST)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  BRANCH: feature/update-checksums
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update-checksums:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # push the branch
+      pull-requests: write # open the pull request
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+      - name: Update the checksums
+        run: |
+          set -Eeu -o pipefail
+          export CHECKSUMS_SUMMARY_FILE="${RUNNER_TEMP:?}/summary.md"
+          : >"${CHECKSUMS_SUMMARY_FILE:?}"
+          ./checksums/update.sh
+      - name: Test
+        run: ./tests/run.sh
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeu -o pipefail
+          if git diff --quiet -- checksums bin; then
+            echo "No new version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "${BRANCH:?}"
+          git add checksums bin
+          git commit -m "chore(checksums): record new versions"
+          git push --force origin "${BRANCH:?}"
+          body="${RUNNER_TEMP:?}/body.md"
+          {
+            echo "## What's changed"
+            echo
+            echo "\`checksums/update.sh\` recorded these versions, which upstream published at least 7 days ago and signed:"
+            echo
+            cat "${RUNNER_TEMP:?}/summary.md"
+            echo
+            echo "## Check List"
+            echo
+            echo "- [ ] Each version is a genuine release: the upstream release notes and announcements match, and no incident has been reported"
+            echo
+            echo "## Remark"
+            echo
+            echo "A pull request that GitHub Actions opens does not trigger other workflows. Close and reopen it to run the checks."
+          } >"${body:?}"
+          if [[ -z "$(gh pr list --head "${BRANCH:?}" --state open --json number --jq '.[].number')" ]]; then
+            gh pr create --base main --head "${BRANCH:?}" --title "chore(checksums): record new versions" --body-file "${body:?}"
+          else
+            gh pr edit "${BRANCH:?}" --body-file "${body:?}"
+          fi

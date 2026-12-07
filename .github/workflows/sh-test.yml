@@ -75,3 +75,18 @@ jobs:
         working-directory: ${{ env.WORKDIR }}
         run: |
           ${{ env.WORKDIR }}/test.sh
+  # Runs the offline tests with the bash 3.2 that macOS ships.
+  offline-test-macos:
+    runs-on: macos-latest
+    needs: paths-filter
+    if: ${{ needs.paths-filter.outputs.skip != 'true' }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run the offline tests with /bin/bash
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          command -v gpgv >/dev/null || brew install gnupg
+          /bin/bash --version
+          TEST_BASH=/bin/bash /bin/bash ./tests/common_section_test.sh
+          TEST_BASH=/bin/bash /bin/bash ./tests/verify_test.sh
+          TEST_BASH=/bin/bash /bin/bash ./tests/update_test.sh
