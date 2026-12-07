@@ -123,3 +123,8 @@ SPEC.md を参照。
   - PR: https://github.com/versenv/versenv/pull/58 (https://github.com/versenv/versenv/pull/57 の上に積む)
   - 既知の制限: aws の公開日時は installer から取り、 archive の元になる tag からは取らない。 AWS が installer を公開した後に aws-cli の tag が付け替えられると、 `checksums/update.sh` は付け替えから 7 日を待たずに新しい archive を記録する。記録済みの行は影響を受けない (付け替え後の archive は照合で失敗する) 。 PR の Remark に書いた
 - 2026-12-08 04:58: 週次の workflow と同じ処理を手元で全 tool に対して実行し、 3139 秒 (約 52 分) で終わった。 workflow の timeout (120 分) に収まる
+- 2026-12-08 05:00: 利用側の自動化との相互作用 (利用側の repo で terraform の script を差し替えた時に確かめた)
+  - 利用側に、 `terraform versenv stables | tail -n 1` を最新版とみなして `TERRAFORM_VERSION` を書き換える定期 job がある場合、表に無い新しい版を `TERRAFORM_CHECKSUM` で例外的に使っている間は、表の最新版への downgrade を提案する (実測: 1.17.3 を使っている状態で 1.17.2 を返した)
+  - 表は script に埋め込まれるため、 script を更新しない限り、その job は表の最新版より先へ上げない
+  - その job で `versenv self-update` した script を実行すると、 versenv の main が侵害された時に、その script が利用側の CI の secret (PR を作る token など) を持って動く。 bot が作る PR の CI (terraform plan など) でも、 review の前に実行される。 self-update は、人が実行して review する PR で行うのが安全
+  - README に利用側への注意として書くかは未決
