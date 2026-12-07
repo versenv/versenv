@@ -132,15 +132,14 @@ on darwin_amd64
 
 ### Checksum verification
 
-- `buf`, `eksctl`, `fzf`, `gitleaks`, `golangci-lint`, `goreleaser`, `hammer`, `helm`, `kubectl`, `migrate`, `packer`, `sccache`, `sops`, `stern`, `terraform` and `tflint` verify what they download before they run it, and refuse anything that does not match.
+- Every script verifies what it downloads before it runs it, and refuses anything that does not match.
   - Each script embeds a checksum table of the latest 100 stable versions. [`checksums/`](/checksums) has the full history.
-  - Where upstream publishes one checksum file for every platform, such as HashiCorp's `<tool>_<version>_SHA256SUMS`, the table pins the sha256 of that file, and the download must match its line in that file. Otherwise, the table pins the download of each platform itself.
+  - Where upstream publishes one checksum file for every platform, such as HashiCorp's `<tool>_<version>_SHA256SUMS`, the table pins the sha256 of that file, and the download must match its line in that file. Otherwise, the table pins the download of each platform itself. `arcgen`, `ddlctl`, `direnv`, `ghq`, `protoc` and `typos` publish no checksum file, so their tables record what upstream served at least 7 days after the release. `aws` builds from the source archive of the tag: its table pins the archive in the same way, and the build installs the Python packages that the lock files in the archive pin by sha256.
   - A version runs only after `VERSENV_COOLDOWN_DAYS` days (default: 7) have passed since it was published, even when you name it.
   - Without `TERRAFORM_VERSION`, or with `latest` or `stable`, the latest version in the table that has passed the cooldown runs.
   - A version outside the table runs only when `<TOOL>_CHECKSUM` is the sha256 of the file that the table would pin, such as `TERRAFORM_CHECKSUM` for the `SHA256SUMS` of `terraform`, or `KUBECTL_CHECKSUM` for the `kubectl` binary of your platform. Copy it from [`checksums/<tool>.tsv`](/checksums) if the version is there; otherwise, verify the release yourself first.
   - A weekly workflow opens a pull request that adds new versions, after checking their signatures where upstream signs them. Run `versenv self-update` to get the latest table.
   - `versenv stables` prints the versions in the table that have passed the cooldown. `versenv versions` prints every version upstream.
-- The other scripts will verify their downloads in the same way. Until then, they run without verification.
 - [SPEC.md](/SPEC.md) describes the design.
 
 | environment variable    | meaning                                                                                       |
