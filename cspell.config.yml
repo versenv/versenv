@@ -23,6 +23,7 @@ words:
   - cntrl # shell character class [:cntrl:]
   - ddlctl # https://github.com/hakadoriya/ddlctl
   - dearmor # gpg --dearmor
+  - dgst # openssl dgst
   - direnv # https://github.com/direnv/direnv
   - dlmno # getopts optstring
   - dotenv # .env
@@ -39,6 +40,7 @@ words:
   - gpgconf # GnuPG tool
   - gpgv # GnuPG signature verifier
   - hakadoriya # https://github.com/hakadoriya
+  - hashibot # hashibot-web, a HashiCorp bot account
   - hashicorp # https://github.com/hashicorp
   - homedir # gpg --homedir
   - logsh # shell logging function
@@ -49,5 +51,6 @@ words:
   - sccache # https://github.com/mozilla/sccache
   - tflint # https://github.com/terraform-linters/tflint
   - tlsv # TLS version option
+  - tolower # awk function
   - validsig # gpg status VALIDSIG
   - versenv # https://github.com/versenv/versenv
