@@ -49,7 +49,7 @@ This document records the design decisions of versenv. The comments in the code 
    - A version in the table: those in its row. `<TOOL>_CHECKSUM`, when set, must not contradict them.
    - A version outside the table: `<TOOL>_CHECKSUM`, sha256 digests separated by spaces. Without it, the script fails.
    - Nothing skips verification.
-3. Refuse a version in the table that was published less than `VERSENV_COOLDOWN_DAYS` days (default: 7) ago, even when `<TOOL>_VERSION` names it. A version outside the table has no published time, so a version given by `<TOOL>_CHECKSUM` is not subject to the cooldown; whoever sets it takes that responsibility.
+3. Refuse a version whose published time in the table is not a number, before arithmetic evaluates it. Refuse a version in the table that was published less than `VERSENV_COOLDOWN_DAYS` days (default: 7) ago, even when `<TOOL>_VERSION` names it. A version outside the table has no published time, so a version given by `<TOOL>_CHECKSUM` is not subject to the cooldown; whoever sets it takes that responsibility.
 4. Use the cache when `<cache>/<tool>/<version>/verified` holds one of the allowed digests. Otherwise remove the cached version, download and verify the pinned file, download and verify the artifact, install it, and write `verified`. So a cache from before verification existed, or one whose digest the table no longer allows, is downloaded and verified again.
 5. Run the program.
 
@@ -89,6 +89,7 @@ Every script defines:
   - It prints the diff of the code apart from that of the checksum table, which changes every week, and warns when the code changed.
   - The table is the lines of the here-document between `# BEGIN versenv checksums` and `# END versenv checksums`. Every other line, including the lines that open and close the here-document, is code. The here-document ends at the first line that is exactly `EOF`, as in bash, so no line of the table can hide code.
   - It lists the versions that the table added and removed, and warns when the checksums of a recorded version changed.
+  - It refuses a table with a row other than `<version> <published epoch> <sha256>...`, because the report names only the versions, and the script evaluates the published epoch in arithmetic, where bash runs command substitutions.
   - It refuses a download that is not a versenv script of the same program: the first line must be `#!/usr/bin/env bash`, and the script must have the line `exe_filename=<tool>`, the line `# versenv common`, and exactly one table.
   - It downloads into a directory that `mktemp -d` creates, and writes the new script next to the old one before it renames it, so a failed or interrupted update leaves the old script in place. `install.sh` writes each script in the same way.
 - The first install trusts GitHub and this repository, and so does the first `self-update` of a script from before this design.

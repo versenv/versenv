@@ -240,11 +240,12 @@ VersenvSelfUpdate() (
     LogshError "failed to download ${url:?}"
     exit 1
   fi
-  VersenvCheckScript "${work:?}/new/${exe_filename:?}" "${url:?}"
+  VersenvCheckScript "${work:?}/new/${exe_filename:?}" "${url:?}" || exit 1
   VersenvScriptPart code "${script:?}" >"${work:?}/current/${exe_filename:?}"
   VersenvScriptPart table "${script:?}" >"${work:?}/current/table"
   VersenvScriptPart code "${work:?}/new/${exe_filename:?}" >"${work:?}/new/code"
   VersenvScriptPart table "${work:?}/new/${exe_filename:?}" >"${work:?}/new/table"
+  VersenvCheckTable "${work:?}/new/table" "${url:?}" || exit 1
   if (cd "${work:?}" && diff -u "current/${exe_filename:?}" new/code); then
     LogshNotice "The code of ${script:?} is unchanged."
   else
@@ -273,6 +274,23 @@ VersenvCheckScript() {
     LogshError "${url:?} is not a versenv script of ${exe_filename:?}"
     return 1
   fi
+}
+
+# VersenvCheckTable <table> <url> fails unless every row of the table is "<version> <published epoch> <sha256>...".
+# The script evaluates the published epoch in arithmetic and puts the version in paths, and self-update reports
+# only the versions of the rows, so a row must not be able to carry anything else.
+VersenvCheckTable() {
+  local status=0
+  LC_ALL=C grep -vE '^[0-9A-Za-z][0-9A-Za-z._+-]* [0-9]+( [0-9a-f]{64})+$' "${1:?}" >/dev/null || status=$?
+  if [[ "${status}" -eq 1 ]]; then
+    return 0
+  fi
+  if [[ "${status}" -eq 0 ]]; then
+    LogshError "${2:?} is not a versenv script of ${exe_filename:?}: its checksum table has a row that is not \"<version> <published epoch> <sha256>...\""
+  else
+    LogshError "failed to read the checksum table of ${2:?}"
+  fi
+  return 1
 }
 
 # VersenvScriptPart <code|table> <script> prints the code or the checksum table of a script.
@@ -518,6 +536,14 @@ VersenvCheckCooldown() {
     return 0
   fi
   published=$(echo "${row}" | awk '{print $2}')
+  # Arithmetic evaluates the value of a variable as an expression and runs the command substitutions in it, so
+  # only digits may reach it.
+  local epoch_re='^[0-9]{1,15}$'
+  if [[ ! "${published}" =~ ${epoch_re} ]]; then
+    LogshError "the checksum table of ${exe_filename:?} has an invalid published time for ${version}: ${published}"
+    return 1
+  fi
+  published=$((10#${published}))
   cooldown=$(VersenvCooldownSeconds)
   now=$(date +%s)
   if ((now - published < cooldown)); then

@@ -226,6 +226,15 @@ TestTool() {
   Run "${v}=1.1.0" VERSENV_COOLDOWN_DAYS=0 -- hello
   ExpectRan 1.1.0
 
+  TestCase "refuses a published time that is not a number, without evaluating it"
+  Reset
+  # Arithmetic evaluation of a variable runs the command substitution in an array subscript of its value,
+  # when the array is a variable that is set.
+  awk -v p="PATH[\$(touch\${IFS}${work:?}/evaluated)]" '$1 == "1.0.0" { $2 = p } { print }' "${work:?}/fixture/table" >"${work:?}/table"
+  Run "${v}=1.0.0" -- hello
+  ExpectRefused 1.0.0 "has an invalid published time for 1.0.0"
+  [[ ! -e "${work:?}/evaluated" ]] || Fail "evaluated the published time"
+
   TestCase "refuses an invalid VERSENV_COOLDOWN_DAYS"
   Reset
   Run "${v}=1.0.0" VERSENV_COOLDOWN_DAYS=7d -- hello

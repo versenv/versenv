@@ -264,6 +264,22 @@ Serve "${work:?}/new"
 SelfUpdate
 ExpectRefused "https://${url_dir}/${tool} is not a versenv script of ${tool}"
 
+TestCase "a row whose published time is not a number"
+Reset
+first=$(FirstVersion)
+Variant 'heredoc && $1 == "'"${first}"'" { $2 = "PATH[$(echo${IFS}injected)]" } { print }'
+Serve "${work:?}/new"
+SelfUpdate
+ExpectRefused "https://${url_dir}/${tool} is not a versenv script of ${tool}: its checksum table has a row that is not"
+
+TestCase "a row with a field that is not a sha256"
+Reset
+first=$(FirstVersion)
+Variant 'heredoc && $1 == "'"${first}"'" { $0 = $0 " *" } { print }'
+Serve "${work:?}/new"
+SelfUpdate
+ExpectRefused "https://${url_dir}/${tool} is not a versenv script of ${tool}: its checksum table has a row that is not"
+
 # install.sh
 
 TestCase "install.sh"
@@ -319,6 +335,21 @@ head -c 1000 "${work:?}/before" >"${work:?}/new"
 Serve "${work:?}/new" "${tool:?}.partial"
 SelfUpdate
 ExpectRefused "failed to download https://${url_dir}/${tool}"
+
+# Every script must accept itself: a script whose exe_filename line or here-document differs from what the
+# common section expects would refuse every update, or report its whole table as code.
+for script in "${repo_root:?}"/bin/*; do
+  tool=$(basename "${script:?}")
+  TestCase "${tool} updates to itself"
+  Reset
+  [[ -n "$(FirstVersion)" ]] || Fail "found no row in the checksum table"
+  cp "${work:?}/before" "${work:?}/new"
+  Serve "${work:?}/new"
+  SelfUpdate
+  ExpectUpdated
+  ExpectErr "The code of ./${tool} is unchanged."
+  ExpectErr "The checksum table is unchanged."
+done
 
 if [[ "${failures}" -gt 0 ]]; then
   echo "${failures} failure(s)" >&2

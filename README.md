@@ -214,5 +214,5 @@ on darwin_amd64
 - versenv does not verify the scripts themselves. Commit them to your repository, and review each update before you commit it, as you review any other change to your code. `self-update` makes that review practical:
   - It prints the diff of the code apart from the checksum table, and warns when the code changed. The code rarely changes, while the table changes every week.
   - It lists the versions that the table added and removed, and warns when the checksums of a recorded version changed. A recorded row changes only when upstream replaces a file, so find out why before you commit it.
-  - It refuses a download that is not a versenv script of the same program, and replaces the script only after the download completes.
+  - It refuses a download that is not a versenv script of the same program, or whose table has a row other than `<version> <published epoch> <sha256>...`, and replaces the script only after the download completes.
 - `install.sh` and the one-liners above download the scripts from the latest commit of this repository, so the first install trusts GitHub and this repository. Read the scripts before you commit them.
