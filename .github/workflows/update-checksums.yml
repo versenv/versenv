@@ -26,7 +26,7 @@ defaults:
 jobs:
   update-checksums:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write # push the branch
       pull-requests: write # open the pull request
@@ -35,11 +35,17 @@ jobs:
         with:
           ref: main
       - name: Update the checksums
+        id: update
         run: |
           set -Eeu -o pipefail
           export CHECKSUMS_SUMMARY_FILE="${RUNNER_TEMP:?}/summary.md"
           : >"${CHECKSUMS_SUMMARY_FILE:?}"
-          ./checksums/update.sh
+          # Exit status 3: a version newer than every recorded one has no artifact upstream yet.
+          # update.sh has recorded the other versions, so open the pull request and fail the job afterwards.
+          status=0
+          ./checksums/update.sh || status=$?
+          echo "status=${status}" >>"${GITHUB_OUTPUT:?}"
+          [[ "${status}" -eq 0 || "${status}" -eq 3 ]]
       - name: Test
         run: ./tests/run.sh
       - name: Open or update the pull request
@@ -61,7 +67,7 @@ jobs:
           {
             echo "## What's changed"
             echo
-            echo "\`checksums/update.sh\` recorded these versions, which upstream published at least 7 days ago and signed:"
+            echo "\`checksums/update.sh\` recorded these versions, which upstream published at least 7 days ago:"
             echo
             cat "${RUNNER_TEMP:?}/summary.md"
             echo
@@ -78,3 +84,8 @@ jobs:
           else
             gh pr edit "${BRANCH:?}" --body-file "${body:?}"
           fi
+      - name: Fail on a version without artifacts
+        if: steps.update.outputs.status == '3'
+        run: |
+          echo "::error::checksums/update.sh found a version without artifacts. The log of the step \"Update the checksums\" names it."
+          exit 1

@@ -130,23 +130,23 @@ on darwin_amd64
     Client Version: version.Info{Major:"1", Minor:"22", GitVersion:"v1.22.8", GitCommit:"7061dbbf75f9f82e8ab21f9be7e8ffcaae8e0d44", GitTreeState:"clean", BuildDate:"2022-03-16T14:10:06Z", GoVersion:"go1.16.15", Compiler:"gc", Platform:"darwin/amd64"}
     ```
 
-### Checksum verification (`terraform`, `packer`)
+### Checksum verification
 
-- `terraform` and `packer` verify what they download before they run it, and refuse anything that does not match.
+- `buf`, `eksctl`, `fzf`, `gitleaks`, `golangci-lint`, `goreleaser`, `hammer`, `migrate`, `packer`, `sops`, `stern`, `terraform` and `tflint` verify what they download before they run it, and refuse anything that does not match.
   - Each script embeds a checksum table of the latest 100 stable versions. [`checksums/`](/checksums) has the full history.
-  - The table pins the sha256 of HashiCorp's `<tool>_<version>_SHA256SUMS`, and the downloaded zip must match its line in that file.
+  - The table pins the sha256 of the checksum file that upstream publishes, such as HashiCorp's `<tool>_<version>_SHA256SUMS`, and the download must match its line in that file.
   - A version runs only after `VERSENV_COOLDOWN_DAYS` days (default: 7) have passed since it was published, even when you name it.
   - Without `TERRAFORM_VERSION`, or with `latest` or `stable`, the latest version in the table that has passed the cooldown runs.
-  - A version outside the table runs only when `TERRAFORM_CHECKSUM` is the sha256 of its `SHA256SUMS`. Copy it from [`checksums/terraform.tsv`](/checksums/terraform.tsv) if the version is there; otherwise, verify the release yourself first.
-  - A weekly workflow opens a pull request that adds new versions after checking their signatures. Run `versenv self-update` to get the latest table.
+  - A version outside the table runs only when `<TOOL>_CHECKSUM` is the sha256 of the file that the table would pin, such as `TERRAFORM_CHECKSUM` for the `SHA256SUMS` of `terraform`. Copy it from [`checksums/<tool>.tsv`](/checksums) if the version is there; otherwise, verify the release yourself first.
+  - A weekly workflow opens a pull request that adds new versions, after checking their signatures where upstream signs them. Run `versenv self-update` to get the latest table.
   - `versenv stables` prints the versions in the table that have passed the cooldown. `versenv versions` prints every version upstream.
 - The other scripts will verify their downloads in the same way. Until then, they run without verification.
 - [SPEC.md](/SPEC.md) describes the design.
 
 | environment variable    | meaning                                                                                       |
 |:------------------------|:----------------------------------------------------------------------------------------------|
-| `TERRAFORM_VERSION`     | Version to run. Unset, `latest` or `stable` selects the latest version that passed the cooldown |
-| `TERRAFORM_CHECKSUM`    | Space-separated sha256 digests of the `SHA256SUMS` of a version outside the table              |
+| `<TOOL>_VERSION`        | Version to run. Unset, `latest` or `stable` selects the latest version that passed the cooldown |
+| `<TOOL>_CHECKSUM`       | Space-separated sha256 digests of the pinned file of a version outside the table               |
 | `VERSENV_COOLDOWN_DAYS` | Days that must pass after a version is published before it runs (default: 7)                  |
 
 ### `kubectl`, `helm`, `stern`

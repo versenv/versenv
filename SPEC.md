@@ -23,7 +23,7 @@ This document records the design decisions of versenv. The comments in the code 
 
 - The checksum table embedded in each script is the trust root on the user's machine. At run time, a script trusts upstream data only through a file whose sha256 the table pins.
 - A version enters a table only through a pull request that a maintainer reviews. `checksums/update.sh` prepares it:
-  - It records only stable versions (`MAJOR.MINOR.PATCH`) that upstream published at least `CHECKSUMS_ADMIT_DAYS` days (default: 7) ago.
+  - It records only stable versions (`MAJOR.MINOR.PATCH`, or `MAJOR.MINOR` for a tool that tags so) that upstream published at least `CHECKSUMS_ADMIT_DAYS` days (default: 7) ago.
   - It verifies the upstream signature, where upstream signs its releases, against a public key committed in `checksums/keys/`.
   - It never rewrites a recorded row. When upstream no longer matches a row, it fails so that a maintainer investigates.
 - The cooldown narrows the window in which a malicious release from a compromised pipeline reaches users: such releases are usually found and pulled within days. It does not help against a compromise that nobody notices.
@@ -32,13 +32,14 @@ This document records the design decisions of versenv. The comments in the code 
 
 - `checksums/<tool>.tsv` holds every recorded stable version as `<version>\t<published epoch>\t<published at>\t<sha256>[\t<sha256>...]`, sorted by version. It is the full history; users copy checksums of old versions from it.
 - `bin/<tool>` embeds the latest 100 rows as `<version> <published epoch> <sha256> [<sha256>...]` between `# BEGIN versenv checksums` and `# END versenv checksums`. `checksums/update.sh` generates the block, and `checksums/update.sh --check` checks that it matches the tsv. The limit keeps the scripts from growing without bound.
-- The published time is the `Last-Modified` time of the pinned file when the row was first recorded. The upstream storage sets it on upload, so a re-upload can make a version look newer but never older.
+- The published time is the latest `Last-Modified` time of the pinned files when the row was first recorded. The upstream storage sets it on upload, so a re-upload can make a version look newer but never older. GitHub reports a time in December 2021 for many release files uploaded before then, which only makes those versions look newer.
 - A row with more than one sha256 accepts any of them. A maintainer adds one by hand when upstream legitimately replaces a file.
 
 ### What a table pins
 
 - When upstream publishes a checksum file of `<sha256>  <file name>` lines, the table pins the sha256 of that file. The downloaded artifact must match its line, and the file must list the artifact exactly once. One sha256 then covers every OS and architecture.
-- Otherwise, the table pins the artifacts themselves, one sha256 for each OS and architecture in the same row.
+- Otherwise, the table pins the artifacts themselves, one sha256 for each OS and architecture in the same row. `checksums/update.sh` reads each sha256 from the checksum file that upstream publishes next to the artifact, or computes it from the artifact it downloads. In the latter case nothing upstream vouches for the sha256: the table records what upstream served when the row was recorded, after the admission period.
+- The tables cover `darwin` and `linux` on `x86_64` and `arm64`.
 - `terraform` and `packer` pin `<tool>_<version>_SHA256SUMS`, which HashiCorp signs with the key `C874011F0AB405110D02105534365D9472D7468F`.
 
 ### Run time
@@ -64,11 +65,17 @@ A script opts in to verification by defining:
 - `ProgramChecksumFileURL <version>` (optional): prints the URL of the upstream checksum file to pin.
 - `ProgramExec <args>...` (optional): runs the program instead of the default `exec`.
 
+`checksums/update.sh` sources the script in a subshell and calls `ProgramDownloadURL` and `ProgramChecksumFileURL` once for each OS and architecture with `uname` replaced, so they must take the OS and architecture from `uname -s` and `uname -m` only.
+
 A script without `ProgramChecksums` keeps the old behavior and runs without verification. This is a transition: every script gets a table, and then the old path goes away.
 
 ### Updating the tables
 
-- `.github/workflows/update-checksums.yml` runs `checksums/update.sh` every week and on demand, runs the tests, and opens or updates a pull request from `feature/update-checksums`. It never merges.
+- `checksums/update.sh` considers the upstream versions newer than the oldest recorded one, or every upstream version when the tsv has no row. For a tool whose artifacts it downloads, it considers only the latest 100 versions then.
+- It skips a version that has no artifact upstream, such as a tag without a release or a release that lacks the files that `bin/<tool>` names. When such a version is newer than every recorded one, upstream has probably renamed its files: it updates the other versions and tools, and then exits with 3 so that a maintainer fixes `bin/<tool>`.
+- It checks the recorded rows against upstream again on every run, except for a tool whose artifacts it downloads, because that would download every artifact every week.
+- It writes the tsv after each recorded version, so a failure keeps what it has recorded.
+- `.github/workflows/update-checksums.yml` runs `checksums/update.sh` every week and on demand, runs the tests, and opens or updates a pull request from `feature/update-checksums`. It never merges. When `checksums/update.sh` exits with 3, the workflow still opens the pull request, and then fails.
 - Before merging, a maintainer checks that each new version is a genuine release: the upstream release notes and announcements, and no report of an incident.
 - A pull request that GitHub Actions opens with `GITHUB_TOKEN` does not trigger other workflows. Close and reopen it to run the checks.
 
