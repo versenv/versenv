@@ -32,7 +32,7 @@ This document records the design decisions of versenv. The comments in the code 
 
 - `checksums/<tool>.tsv` holds every recorded stable version as `<version>\t<published epoch>\t<published at>\t<sha256>[\t<sha256>...]`, sorted by version. It is the full history; users copy checksums of old versions from it.
 - `bin/<tool>` embeds the latest 100 rows as `<version> <published epoch> <sha256> [<sha256>...]` between `# BEGIN versenv checksums` and `# END versenv checksums`. `checksums/update.sh` generates the block, and `checksums/update.sh --check` checks that it matches the tsv. The limit keeps the scripts from growing without bound.
-- The published time is the latest `Last-Modified` time of the pinned files when the row was first recorded. The upstream storage sets it on upload, so a re-upload can make a version look newer but never older. GitHub reports a time in December 2021 for many release files uploaded before then, which only makes those versions look newer.
+- The published time is the latest `Last-Modified` time of the pinned files when the row was first recorded. For `aws`, whose source archive GitHub generates on each request without `Last-Modified`, it is that of the installer that AWS publishes for the same version (`awscli-exe-linux-x86_64-<version>.zip`). The upstream storage sets it on upload, so a re-upload can make a version look newer but never older. GitHub reports a time in December 2021 for many release files uploaded before then, which only makes those versions look newer.
 - A row with more than one sha256 accepts any of them. A maintainer adds one by hand when upstream legitimately replaces a file.
 
 ### What a table pins
