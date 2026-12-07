@@ -142,4 +142,5 @@ SPEC.md を参照。
   - job を 2 つに分けた。上流の file を download し test する job は secret を持たず、変更を patch として artifact で渡す。鍵を使う job は patch を当て、 `checksums/` と `bin/` の外を変える patch を拒み、前の job が作った物を実行しない。同じ job の中では、後の step で使う secret も job の開始時から runner に渡り、 runner では sudo も使えるため、 step の順序 (token を download の後に作る) だけでは鍵を守れない。最初の版は step の順序で分けており、 review で誤りと分かって直した
   - `github.token` は両方の job で `contents: read` にし、 `actions/checkout` は credential を残さない
   - App が作る PR では他の workflow が動くため、 `auto-assign` が bot を assignee にしようとして失敗する。 PR の作者が bot なら `auto-assign` を飛ばすようにした。 `label-checker` は title の `chore(checksums):` から `chore` を付ける。 `task-list-checker` は、 PR 本文の「Each version is a genuine release」に maintainer が check を付けるまで失敗し、 merge 前の確認を強制する
+  - PR: https://github.com/versenv/versenv/pull/60
   - environment が `main` に限るため、 branch 上で workflow を試せない。動作の確認は main に入れた後の手動実行で行う。表は今日作ったばかりで、今実行しても新しい版が無く、 App の token を作る job まで進まない見込み (未実測) 。 terraform 1.17.3 が 7 日の cooldown を越える 2026-12-09 22:43 JST 以降の手動実行か、 2026-12-14 の定期実行で確かめる
