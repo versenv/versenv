@@ -1,0 +1,85 @@
+# 配布物の checksum を検証し、侵害された上流の新しい版を自動で使わないようにする
+
+- Priority: High
+- Created: 2026-12-08 01:24 JST
+- Completed:
+- Model: Claude Opus 5.5
+- Branch: feature/breaking-change-verify-checksum
+
+## 目的
+
+各 script が download した binary を、git に固定した checksum と照合してから実行するようにする。上流の配布元や署名鍵が侵害されても、侵害後に出た版や差し替えられた版を利用者が気付かずに実行する経路を塞ぐ。
+
+## 経緯
+
+- 2026-12-05 (UTC) 、 HashiCorp の GitHub の bot account 2 つ (`hc-github-team-secure-vault-core` と `hashibot-web`) が 12 個の repo に悪性の branch を push し、 CI の secret を外部に送信したと Aikido が報告した ( https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk )
+  - 漏れたとみられる secret: `HC_RELEASES_KEY_PROD` / `HC_RELEASES_KEY_STAGING` 、 Signore (HashiCorp の署名 service) の認証情報、 Artifactory の token 、 Terraform Registry へ publish する token など
+  - packer の repo も対象。 `hashicorp/terraform` (CLI 本体) は名前が挙がっていない
+  - 漏れた release 用の資格情報が Terraform CLI と Packer の release にも使えるかは未確認 (推測)
+  - 2026-12-07 時点で悪性の release は見つかっていない。 2026-12-08 時点で HashiCorp の公式発表 (security bulletin の 1 ページ目・ blog ・ status page) は見当たらない
+- versenv の script は download した成果物を一切検証せず、 `<TOOL>_VERSION` が未設定・ `latest` ・ `stable` なら上流の最新版を自動で取る。盗まれた鍵で正規に署名された悪性版が出れば、版を固定していない利用者全員がそのまま実行する
+
+## 優先度根拠
+
+High 。署名鍵が漏れた可能性があり、 GPG 署名の検証では侵害後の悪性版を防げない。 versenv の既定の動き (未設定なら最新版) がそのまま被害経路になる。
+
+## 現状・問題
+
+- 23 本の script のいずれも checksum を検証しない
+- 版の一覧・最新版の解決を上流にだけ頼っている
+- download 済みの cache (`~/.cache/versenv/<tool>/<version>/bin`) は以後一切検証されない
+
+## 完了条件
+
+- [x] 検証の流れ (cache 確認 → download → 照合 → 展開 → 検証済みの印) を `# versenv common` に実装し、 tool 固有の部分は URL と展開方法などの関数だけにする
+- [x] 23 本すべての `# versenv common` 以降が一致し、 `test.sh` がそれを機械的に検査する
+- [x] terraform と packer が、全 stable 版の `checksums/<tool>.tsv` と、その最新 100 版から生成した埋め込みの表を持つ
+- [x] terraform と packer の初期値を、 GPG 署名・ `Last-Modified` ・上流以外の記録で照合した結果をこの issue に記録する
+- [x] 表に無い版は `<TOOL>_CHECKSUM` の指定が無ければエラーになる
+- [x] `<TOOL>_VERSION` が未設定・ `latest` ・ `stable` のとき、表の中で cooldown を過ぎた最新の版を使う
+- [x] `VERSENV_COOLDOWN_DAYS` (既定 7) が、明示した版にも効く
+- [x] `versenv stables` は表から、 `versenv versions` は上流から一覧する
+- [x] 検証済みの印が無い cache は 1 回だけ取り直して照合する
+- [x] 改ざんした成果物の拒否・表に無い版・ cooldown ・印の無い cache を、 local の fixture で検査する test がある (`/bin/bash` 3.2 でも通る)
+- [ ] 週 1 回の定期実行の CI が、公開から 7 日経った版を表に加える PR を作る (自動 merge しない)
+- [ ] 残り 21 本も表を持つ
+- [x] README と SPEC.md を更新する
+
+## 解決方法
+
+設計の決定事項は SPEC.md に記す。 PR は次のとおり分ける。
+
+1. PR 1: 共通部分の検証の流れ、 terraform と packer の表、表を更新する CI 、 test 、 SPEC.md と README
+2. PR 2 以降: 残り 21 本を checksum の形式ごとにまとめる
+
+## 設計方針
+
+SPEC.md を参照。
+
+## 調査ログ
+
+- 2026-12-08 00:55: Terraform の最新は 1.17.3 (GitHub release 2026-12-02T13:43:10Z) 。 2026-12-05 以降の新しい版は無い
+- 2026-12-08 01:10: 残り 21 本の上流を調査
+  - checksum を公開していない: arcgen ・ aws ・ ddlctl ・ direnv ・ typos
+  - SHA-1 だけ: ghq (`SHASUMS`)
+  - 成果物ごとの checksum file: kubectl ・ helm ・ sccache
+  - それ以外は `<hash>  <file>` 形式の sha256 の checksum file を公開している
+- 2026-12-08 01:20: HashiCorp の公開鍵 (`https://www.hashicorp.com/.well-known/pgp-key.txt`) は Wayback Machine に 2026-09-10 の snapshot がある。侵害前の記録として鍵の照合に使える
+- 2026-12-08 01:20: 管理者の手元の cache に、 2026-12-05 より前に download した terraform の darwin_arm64 の zip が 1.7.0 〜 1.17.1 の範囲で残っている。上流以外の記録として初期値の照合に使える
+- 2026-12-08 01:35: terraform と packer の初期値の照合結果
+  - `Last-Modified`: terraform の stable 290 版と packer の stable 137 版について、 `SHA256SUMS` ・ `.72D7468F.sig` ・ `.sig` ・ 4 platform の zip を HEAD で確認した。 2026-12-05 以降の値は 0 件。最新は terraform 1.17.3 の `SHA256SUMS` (2026-12-02 13:43:33 GMT) と packer 1.16.3 の `SHA256SUMS` (2026-11-25)。古い版の `SHA256SUMS` は 2022-05-09 に再 upload されている (再署名に伴うものとみられる)
+  - 公開鍵: Wayback Machine の 2026-09-10 の snapshot (`https://web.archive.org/web/20260910075836id_/https://www.hashicorp.com/.well-known/pgp-key.txt` 、 gzip で返る) を展開した内容は、現在の鍵 file と byte 単位で一致した。 fingerprint は `C874011F0AB405110D02105534365D9472D7468F`
+  - GPG 署名: 427 件 (terraform 290 ・ packer 137) の `SHA256SUMS` すべてが上記の鍵の subkey `374EC75B485913604A831CC7C820C6D5CD27AB87` で正しく署名されていた。署名日時が 2026-12-05 以降のものは 0 件 (最新は terraform 1.17.3 の 2026-12-02) 。ただし署名日時は署名鍵の持ち主が自由に決められ、漏れた鍵なら遡った日時でも署名できるため、侵害前の証拠にはならない (補強に留まる)
+  - 管理者の手元の cache: 2026-12-05 より前に download した terraform の darwin_arm64 の zip 28 個 (1.7.0 ・ 1.10.5 〜 1.17.1 の一部) の sha256 が、すべて上流の `SHA256SUMS` の行と一致した
+  - `hashicorp/homebrew-tap`: 2026-12-05 より前の commit の `Formula/packer.rb` (packer 1.8.6 〜 1.16.3 の 30 版) と `Formula/terraform.rb` (terraform 1.16.5 〜 1.17.3 の 6 版) の sha256 が、すべて上流の `SHA256SUMS` と一致した。 packer 1.8.6 だけは bump の commit の darwin の 2 件が不一致だったが、 2023-03-20 の commit `Update SHASUMS (#218)` 以後は一致する (darwin の成果物を 2023 年に差し替えた記録とみられる) 。ただし同じ HashiCorp の org の bot が更新する repo で、 commit の日時も commit した者が決められるため、上流以外の記録には当たらない (補強に留まる)
+- 2026-12-08 01:44: 上流以外の記録を追加で照合した
+  - `ScoopInstaller/Main` (HashiCorp と無関係の org が管理する Windows 向けの package manager) の `bucket/packer.json` と `bucket/terraform.json` の、 2026-12-05 より前の commit に記録された Windows の zip の sha256 が、すべて上流の `SHA256SUMS` の行と一致した。範囲は packer 1.7.8 〜 1.16.3 の 40 版と terraform 1.16.1 〜 1.17.3 の 10 版
+  - 侵害前の証拠として扱えるのは、 S3 が付ける `Last-Modified` (upload した者が変えられない) と、 HashiCorp 以外の者が侵害前に記録した値 (管理者の手元の cache と Scoop) だけである
+  - 結論: 現在の上流の `SHA256SUMS` を初期値に採用する。ただし初期値も CI と同じく公開から 7 日経った版だけを入れるため、 terraform 1.17.3 (`Last-Modified` 2026-12-02 13:43:33 GMT 、照合時点で約 5.1 日) は今回の表に入れない。 `TERRAFORM_VERSION` が未設定のときに使う版は当面 1.17.2 になる
+- 2026-12-08 02:21: PR 1 の実装を終えた
+  - `checksums/update.sh` で表を作った。 terraform 289 版と packer 137 版 (stable 版のうち公開から 7 日経ったもの) 。 terraform 1.17.3 は公開から 7 日未満のため入っていない。全 426 行の sha256 が、 01:35 に照合した `SHA256SUMS` と一致した
+  - 署名の検証は `gpgv` で行う。 `gpg --import` は gpg-agent に接続できない環境で exit 2 になり、 `gpgv` は trust database も gpg-agent も要らないため
+  - `$(...)` の中では `set -e` が効かないため、 `VERSENV_COOLDOWN_DAYS` が不正なとき cooldown 0 として最新版を解決する経路があった。各 status を明示的に検査するよう直し、 test を加えた
+  - 実装を壊した複製 9 種 (照合が常に成功する・ cooldown を検査しない・印を検査しない・失敗時に cache を消さない など) で、 `tests/verify_test.sh` がすべて失敗することを確かめた
+  - 実際の network で、 `TERRAFORM_VERSION` が未設定なら 1.17.2 を使うこと、 1.17.3 (表に無い) と 1.0.0 (表の 100 版より古い) を拒否すること、誤った `TERRAFORM_CHECKSUM` を拒否することを確かめた
+  - `.github/workflows/update-checksums.yml` は default branch に入るまで実行できないため、まだ動かしていない

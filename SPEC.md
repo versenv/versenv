@@ -1,0 +1,82 @@
+# versenv specification
+
+This document records the design decisions of versenv. The comments in the code describe the details.
+
+## Scripts
+
+- Each script in `bin/` wraps one program and has these parts:
+  - `# versenv unique`: what differs between programs, such as URLs and how to install.
+  - The log.sh block, identical in every script.
+  - `# versenv common` and everything after it, identical in every script. `tests/common_section_test.sh` checks this.
+- A change to the common part goes into every script at once. The unique section stays as small as possible and grows only for safety or robustness.
+- The scripts run on bash 3.2 (macOS) and later, with GNU or BSD tools.
+
+## Checksum verification
+
+### Why
+
+- A script downloads a program and runs it. A script that trusts upstream runs whatever upstream serves, even after the distribution or its signing key is compromised.
+- In December 2026, credentials of HashiCorp's release automation were reported stolen (`issues/2026-12-08-01-24-feat-verify-checksum-of-downloaded-binaries.md`). A release signed with a stolen key passes signature verification, so a signature alone does not protect users.
+- So a script runs only what matches a checksum recorded in this repository, and runs a new version only after it has been public for a while.
+
+### Trust model
+
+- The checksum table embedded in each script is the trust root on the user's machine. At run time, a script trusts upstream data only through a file whose sha256 the table pins.
+- A version enters a table only through a pull request that a maintainer reviews. `checksums/update.sh` prepares it:
+  - It records only stable versions (`MAJOR.MINOR.PATCH`) that upstream published at least `CHECKSUMS_ADMIT_DAYS` days (default: 7) ago.
+  - It verifies the upstream signature, where upstream signs its releases, against a public key committed in `checksums/keys/`.
+  - It never rewrites a recorded row. When upstream no longer matches a row, it fails so that a maintainer investigates.
+- The cooldown narrows the window in which a malicious release from a compromised pipeline reaches users: such releases are usually found and pulled within days. It does not help against a compromise that nobody notices.
+
+### Data
+
+- `checksums/<tool>.tsv` holds every recorded stable version as `<version>\t<published epoch>\t<published at>\t<sha256>[\t<sha256>...]`, sorted by version. It is the full history; users copy checksums of old versions from it.
+- `bin/<tool>` embeds the latest 100 rows as `<version> <published epoch> <sha256> [<sha256>...]` between `# BEGIN versenv checksums` and `# END versenv checksums`. `checksums/update.sh` generates the block, and `checksums/update.sh --check` checks that it matches the tsv. The limit keeps the scripts from growing without bound.
+- The published time is the `Last-Modified` time of the pinned file when the row was first recorded. The upstream storage sets it on upload, so a re-upload can make a version look newer but never older.
+- A row with more than one sha256 accepts any of them. A maintainer adds one by hand when upstream legitimately replaces a file.
+
+### What a table pins
+
+- When upstream publishes a checksum file of `<sha256>  <file name>` lines, the table pins the sha256 of that file. The downloaded artifact must match its line, and the file must list the artifact exactly once. One sha256 then covers every OS and architecture.
+- Otherwise, the table pins the artifacts themselves, one sha256 for each OS and architecture in the same row.
+- `terraform` and `packer` pin `<tool>_<version>_SHA256SUMS`, which HashiCorp signs with the key `C874011F0AB405110D02105534365D9472D7468F`.
+
+### Run time
+
+1. Resolve the version from `<TOOL>_VERSION`. Unset, `latest` or `stable` selects the latest version in the table that has passed the cooldown. The version must match `^[0-9A-Za-z][0-9A-Za-z._+-]*$`, because it becomes part of a path and a URL.
+2. Decide which sha256 digests the pinned file may have:
+   - A version in the table: those in its row. `<TOOL>_CHECKSUM`, when set, must not contradict them.
+   - A version outside the table: `<TOOL>_CHECKSUM`, sha256 digests separated by spaces. Without it, the script fails.
+   - Nothing skips verification.
+3. Refuse a version in the table that was published less than `VERSENV_COOLDOWN_DAYS` days (default: 7) ago, even when `<TOOL>_VERSION` names it. A version outside the table has no published time, so a version given by `<TOOL>_CHECKSUM` is not subject to the cooldown; whoever sets it takes that responsibility.
+4. Use the cache when `<cache>/<tool>/<version>/verified` holds one of the allowed digests. Otherwise remove the cached version, download and verify the pinned file, download and verify the artifact, install it, and write `verified`. So a cache from before verification existed, or one whose digest the table no longer allows, is downloaded and verified again.
+5. Run the program.
+
+`versenv stables` prints the versions in the table that have passed the cooldown. `versenv versions` prints the versions upstream, verified or not.
+
+### Contract of the unique section
+
+A script opts in to verification by defining:
+
+- `ProgramChecksums`: prints the table. `checksums/update.sh` generates it.
+- `ProgramDownloadURL <version>`: prints the URL of the artifact for this OS and architecture.
+- `ProgramInstall <file>`: installs the verified artifact so that `${prog_version_exe}` exists.
+- `ProgramChecksumFileURL <version>` (optional): prints the URL of the upstream checksum file to pin.
+- `ProgramExec <args>...` (optional): runs the program instead of the default `exec`.
+
+A script without `ProgramChecksums` keeps the old behavior and runs without verification. This is a transition: every script gets a table, and then the old path goes away.
+
+### Updating the tables
+
+- `.github/workflows/update-checksums.yml` runs `checksums/update.sh` every week and on demand, runs the tests, and opens or updates a pull request from `feature/update-checksums`. It never merges.
+- Before merging, a maintainer checks that each new version is a genuine release: the upstream release notes and announcements, and no report of an incident.
+- A pull request that GitHub Actions opens with `GITHUB_TOKEN` does not trigger other workflows. Close and reopen it to run the checks.
+
+### The HashiCorp key and the initial tables
+
+- `checksums/keys/hashicorp.asc` is a copy of https://www.hashicorp.com/.well-known/pgp-key.txt . It is byte-identical to the Wayback Machine snapshot of 2026-09-10, taken before the incident.
+- The initial tables were checked against records that an attacker holding HashiCorp's credentials could not have changed: the `Last-Modified` times of the upstream files (none on or after 2026-12-05), artifacts downloaded before the incident, and the checksums that Scoop recorded before the incident. Signature dates and commits in HashiCorp's own repositories only corroborate them, because whoever holds the key or the token chooses those. The issue file has the details.
+
+## Out of scope
+
+- The integrity of the scripts themselves, which `install.sh` and `versenv self-update` download, is handled separately (`issues/2026-12-08-01-24-fix-verify-versenv-scripts-on-install-and-self-update.md`).

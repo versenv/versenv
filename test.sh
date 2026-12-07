@@ -38,7 +38,8 @@ fi
 
 # local
 ./testcases.sh || err=$((err+$?))
+./tests/run.sh || err=$((err+$?))
 # debian:latest
-docker run --rm -v "$(pwd -P)":"$(pwd -P)" -w "$(pwd -P)" -e LOGSH_COLOR=true debian:latest sh -c 'apt-get update -qqy && apt-get install -qqy curl zip && ./testcases.sh' || err=$((err+$?))
+docker run --rm -v "$(pwd -P)":"$(pwd -P)" -w "$(pwd -P)" -e LOGSH_COLOR=true debian:latest sh -c 'apt-get update -qqy && apt-get install -qqy curl zip unzip gpg && ./testcases.sh && ./tests/run.sh' || err=$((err+$?))
 # ubuntu:latest
-docker run --rm -v "$(pwd -P)":"$(pwd -P)" -w "$(pwd -P)" -e LOGSH_COLOR=true ubuntu:latest sh -c 'apt-get update -qqy && apt-get install -qqy curl zip && ./testcases.sh' || err=$((err+$?))
+docker run --rm -v "$(pwd -P)":"$(pwd -P)" -w "$(pwd -P)" -e LOGSH_COLOR=true ubuntu:latest sh -c 'apt-get update -qqy && apt-get install -qqy curl zip unzip gpg && ./testcases.sh && ./tests/run.sh' || err=$((err+$?))
