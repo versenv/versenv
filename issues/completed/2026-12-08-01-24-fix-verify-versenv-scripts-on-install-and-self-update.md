@@ -40,6 +40,8 @@ Medium 。 versenv の GitHub account や repo が侵害されると全利用者
 - [x] `versenv self-update` が、コードの差分を checksum の表の変更と分けて示し、コードが変わったときに警告する — 全 23 個の `bin/*` の `VersenvSelfUpdate` と `VersenvScriptPart` 。 `tests/self_update_test.sh` の "a change to the code"
 - [x] 表の変更として、追加・削除された版を示し、記録済みの版の checksum が変わったときに警告する — `VersenvReportTableChanges` 。 test の "a new table" と "a changed checksum"
 - [x] 表の here-document にコードを紛れ込ませても、コードの差分として示される — `VersenvScriptPart` は bash と同じく最初の `EOF` だけの行で here-document を閉じる。 test の "code after the here-document of the table" 、 "code on the line that opens the here-document" 、 "a row that ends the here-document early"
+- [x] 表の行が `<version> <published epoch> <sha256>...` の形でない download を拒否する。実行時も、表の公開時刻が数字でない版を算術式で評価する前に拒否する — `VersenvCheckTable` と `VersenvCheckCooldown` 。 test の "a row whose published time is not a number" 、 "a row with a field that is not a sha256" 、 `tests/verify_test.sh` の "refuses a published time that is not a number, without evaluating it"
+- [x] 全 23 個の script が自分自身への更新を受け付ける — test の "<tool> updates to itself"
 - [x] 同じ program の versenv script でない download を拒否し、元の script を残す — `VersenvCheckScript` 。 test の "a failed download" 、 "an error page" 、 "a script without a table" 、 "the script of another program" 、 "two tables"
 - [x] `versenv self-update` は `mktemp -d` で作った場所に download し、同じ directory の一時ファイルから rename で差し替える。 `install.sh` も同じく rename で置く — test の "self-update keeps the script when the download breaks off" 、 "install.sh keeps the script when the download fails" 、 "install.sh keeps the script when the download breaks off"
 - [x] README と SPEC.md に、更新の review と、初回の取得が GitHub を信じることを書く — README.md の「`versenv self-update`」節、 SPEC.md の「Updating the scripts」節
@@ -63,10 +65,10 @@ Medium 。 versenv の GitHub account や repo が侵害されると全利用者
 - 2026-12-08 07:17: 検討した案 (repo や GitHub account の乗っ取りを守る範囲に入れるかが分かれ目)
   - A: script 全体を GitHub の外の鍵で署名し、その公開鍵を利用者の手元の script に埋め込む。乗っ取りも防げるが、週次の表の更新のたびに maintainer が手元で署名する作業が要る
   - B: 不変の release に固定し、 `self-update` は公開から N 日経った release だけを取る。自動化できるが、 N 日以内に気付かれない乗っ取りは防げない
-  - user の判断: 週次の手作業は容認しない。 A を却下
+  - maintainer の判断: 週次の手作業は容認しない。 A を却下
 - 2026-12-08 07:24: 案 C を提示
   - C: 表を除いたコード部分だけを GitHub の外の鍵で署名し、表は行の形式だけを厳密に検査する。週次の表の更新は自動のまま、乗っ取られても任意のコードは実行させない。コードを変える PR のたびに署名が要り、鍵の保管と紛失時の入れ替え手順が要る
-  - user の判断: もっと簡単な方式を求めた
+  - maintainer の判断: もっと簡単な方式を求めた
 - 2026-12-08 07:31: 案 S を採用。署名は将来の選択肢として残す ([2026-12-08-07-42-feat-sign-the-code-of-versenv-scripts.md](../2026-12-08-07-42-feat-sign-the-code-of-versenv-scripts.md))
   - 守る: 差分を読む利用者は、 repo が乗っ取られてもコードの書き換えに気付ける。コードの変更は普段まれなので目立つ
   - 守らない: 差分を読まずに commit する利用者、更新を自動で merge する運用、 one-liner で取った直後の実行、初回の取得
@@ -81,3 +83,9 @@ Medium 。 versenv の GitHub account や repo が侵害されると全利用者
   - GitHub の Immutable releases はこの repo で無効。 GitHub の文書では、有効にしても過去の release には遡って効かない
   - 署名や固定を過去に試して失敗した履歴は、 git log と issues には無い
 - 2026-12-08 07:42: `tests/self_update_test.sh` を変更前の main の script に対して走らせると 31 件失敗し、変更後は bash 5 と `/bin/bash` 3.2 の両方で全件通った
+- 2026-12-08 07:53: PR #62 の commit に対する自動の security review が、表の行を「データ」とみなす前提を指摘した。調べると、表の行は実行時にコードになりうる
+  - `VersenvCheckCooldown` は行の公開時刻を `((now - published < cooldown))` で評価する。 bash の算術式は変数の値を式として評価し、その中の配列の添字にある command substitution を実行する
+  - 公開時刻を `PATH[$(touch …)]` にした行で、 bash 5 と `/bin/bash` 3.2 の両方で touch が実行された。算術式はその後エラーになり、 cooldown の判定を素通りして program まで起動した (`tests/verify_test.sh` の回帰 test で再現)
+  - S では表の変更を版の一覧でしか示さないので、この行は review で見えない。表だけの更新でコードを実行させられる
+  - 対処: `self-update` は表の全行が `<version> <published epoch> <sha256>...` の形であることを確かめ、そうでなければ拒否する (`VersenvCheckTable`)。実行時も公開時刻が数字であることを確かめてから算術式に渡す
+  - 表の他の欄: 版は実行時に `^[0-9A-Za-z][0-9A-Za-z._+-]*$` で検査済み。 sha256 は文字列の完全一致でしか比べない (`VersenvContains`)。 `VersenvStableVersions` は公開時刻を awk の数値として扱う
