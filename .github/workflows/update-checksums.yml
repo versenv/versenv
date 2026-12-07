@@ -24,16 +24,20 @@ defaults:
     shell: bash
 
 jobs:
-  update-checksums:
+  # Downloads files from upstream and runs the tests. This job has no secret: a secret that any step of a job uses
+  # reaches the runner when the job starts, so only a separate job keeps the key of the GitHub App away from this code.
+  update:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
-      contents: write # push the branch
-      pull-requests: write # open the pull request
+      contents: read # check out the repository
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Update the checksums
         id: update
         run: |
@@ -48,44 +52,104 @@ jobs:
           [[ "${status}" -eq 0 || "${status}" -eq 3 ]]
       - name: Test
         run: ./tests/run.sh
-      - name: Open or update the pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Collect the changes
+        id: changes
         run: |
           set -Eeu -o pipefail
-          if git diff --quiet -- checksums bin; then
+          git add checksums bin
+          if git diff --cached --quiet; then
             echo "No new version"
+            echo "changed=false" >>"${GITHUB_OUTPUT:?}"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir "${RUNNER_TEMP:?}/changes"
+          git diff --cached --binary --no-renames >"${RUNNER_TEMP:?}/changes/changes.patch"
+          cp "${RUNNER_TEMP:?}/summary.md" "${RUNNER_TEMP:?}/changes/summary.md"
+          echo "changed=true" >>"${GITHUB_OUTPUT:?}"
+      - name: Upload the changes
+        if: steps.changes.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: changes
+          path: ${{ runner.temp }}/changes
+          retention-days: 7
+          if-no-files-found: error
+      - name: Fail on a version without artifacts
+        if: steps.update.outputs.status == '3'
+        run: |
+          echo "::error::checksums/update.sh found a version without artifacts. The log of the step \"Update the checksums\" names it."
+          exit 1
+
+  # Opens the pull request with a token of a GitHub App, because a pull request that GITHUB_TOKEN opens does not trigger the checks.
+  # Only this job has the key. It executes nothing that the job "update" produced: it applies the patch to checksums/ and bin/ only.
+  open-pull-request:
+    needs: update
+    # Also run when "update" failed only on a version without artifacts, because it recorded the other versions.
+    if: ${{ !cancelled() && needs.update.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The environment holds the client ID and the private key of the App. Only main can use it.
+    environment: update-checksums
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: changes
+          path: ${{ runner.temp }}/changes
+      - name: Apply the changes
+        run: |
+          set -Eeu -o pipefail
+          git apply --index "${RUNNER_TEMP:?}/changes/changes.patch"
+          outside=$(git diff --cached --name-only | grep -Ev '^(checksums|bin)/' || true)
+          if [[ -n "${outside}" ]]; then
+            echo "::error::The patch changes files outside checksums/ and bin/: ${outside}"
+            exit 1
+          fi
+      - name: Create a token of the GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.UPDATE_CHECKSUMS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.UPDATE_CHECKSUMS_APP_PRIVATE_KEY }}
+          permission-contents: write # push the branch
+          permission-pull-requests: write # open the pull request
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -Eeu -o pipefail
+          bot="${APP_SLUG:?}[bot]"
+          bot_id=$(gh api "/users/${bot}" --jq .id)
+          git config user.name "${bot}"
+          git config user.email "${bot_id:?}+${bot}@users.noreply.github.com"
           git switch -C "${BRANCH:?}"
-          git add checksums bin
           git commit -m "chore(checksums): record new versions"
-          git push --force origin "${BRANCH:?}"
+          # actions/checkout keeps no credential (persist-credentials: false), so give the token to this push only,
+          # through the environment instead of the command line.
+          auth=$(printf 'x-access-token:%s' "${GH_TOKEN:?}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git push --force origin "${BRANCH:?}"
           body="${RUNNER_TEMP:?}/body.md"
           {
             echo "## What's changed"
             echo
             echo "\`checksums/update.sh\` recorded these versions, which upstream published at least 7 days ago:"
             echo
-            cat "${RUNNER_TEMP:?}/summary.md"
+            cat "${RUNNER_TEMP:?}/changes/summary.md"
             echo
             echo "## Check List"
             echo
             echo "- [ ] Each version is a genuine release: the upstream release notes and announcements match, and no incident has been reported"
-            echo
-            echo "## Remark"
-            echo
-            echo "A pull request that GitHub Actions opens does not trigger other workflows. Close and reopen it to run the checks."
           } >"${body:?}"
           if [[ -z "$(gh pr list --head "${BRANCH:?}" --state open --json number --jq '.[].number')" ]]; then
             gh pr create --base main --head "${BRANCH:?}" --title "chore(checksums): record new versions" --body-file "${body:?}"
           else
             gh pr edit "${BRANCH:?}" --body-file "${body:?}"
           fi
-      - name: Fail on a version without artifacts
-        if: steps.update.outputs.status == '3'
-        run: |
-          echo "::error::checksums/update.sh found a version without artifacts. The log of the step \"Update the checksums\" names it."
-          exit 1
