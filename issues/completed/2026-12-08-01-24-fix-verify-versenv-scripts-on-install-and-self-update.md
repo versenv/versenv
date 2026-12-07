@@ -48,6 +48,7 @@ Medium 。 versenv の GitHub account や repo が侵害されると全利用者
 
 ## 解決方法
 
+- PR #62 で実装した
 - script を検証しない。利用者は script を自分の repo に commit して使うので、 `self-update` の結果は利用者の repo の差分として現れる。その review を防御とし、 `self-update` はその review をしやすくする
 - 表は `# BEGIN versenv checksums` と `# END versenv checksums` の間の here-document の行。それ以外の行は here-document を開く行と閉じる行も含めてすべてコードとして扱う
 - 詳細は SPEC.md の「Updating the scripts」節と、各 script の `VersenvSelfUpdate` のコメント
