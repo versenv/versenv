@@ -116,22 +116,113 @@ HeadURL() {
   fi
 }
 
+# Updating the script itself
+#
+# Users keep the scripts in their repositories, and "versenv self-update" does not verify the new script:
+# users review the change before they commit it, as they review any other change to their code. To make
+# that review practical, it prints the changes of the code apart from those of the checksum table, which
+# changes every week.
+
 SubcommandSelfUpdate() {
-  local self_update_url="https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/${exe_filename:?}"
-  local script_file_path="${0:?}"
-  local tmp_dir=/tmp/versenv/bin
-  local tmp_file=${tmp_dir:?}/${exe_filename:?}
-  local backup_file="${tmp_file:?}.backup"
-  LogshNotice "Download ${self_update_url:?}"
-  mkdir -p "${tmp_dir:?}"
-  DownloadURL "${self_update_url:?}" "${tmp_file:?}"
-  LogshNotice "Take backup ${script_file_path:?} to ${backup_file:?}"
-  LogshExec mv -f "${script_file_path:?}" "${backup_file:?}"
-  LogshNotice "Show the changes between old and new"
-  LogshExec diff -u "${backup_file:?}" "${tmp_file:?}" || true
-  LogshNotice "Update ${script_file_path:?} to ${self_update_url:?}"
-  LogshExec chmod +x "${tmp_file:?}"
-  LogshExec mv -f "${tmp_file:?}" "${script_file_path:?}"
+  VersenvSelfUpdate "${0:?}" "https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/${exe_filename:?}"
+}
+
+# VersenvSelfUpdate <script> <url> replaces the script with the one at the URL and reports what changed.
+# It runs in a subshell so that the trap removes its temporary files however it exits.
+VersenvSelfUpdate() (
+  script="${1:?}"
+  url="${2:?}"
+  staged=""
+  # A directory that only this process can write, so that nothing replaces the download before it is installed.
+  work=$(mktemp -d "${TMPDIR:-/tmp}/versenv-self-update.XXXXXX")
+  trap 'rm -rf "${work:?}"; if [[ -n "${staged}" ]]; then rm -f "${staged}"; fi' EXIT
+  mkdir "${work:?}/current" "${work:?}/new"
+  LogshNotice "Download ${url:?}"
+  if ! DownloadURL "${url:?}" "${work:?}/new/${exe_filename:?}"; then
+    LogshError "failed to download ${url:?}"
+    exit 1
+  fi
+  VersenvCheckScript "${work:?}/new/${exe_filename:?}" "${url:?}"
+  VersenvScriptPart code "${script:?}" >"${work:?}/current/${exe_filename:?}"
+  VersenvScriptPart table "${script:?}" >"${work:?}/current/table"
+  VersenvScriptPart code "${work:?}/new/${exe_filename:?}" >"${work:?}/new/code"
+  VersenvScriptPart table "${work:?}/new/${exe_filename:?}" >"${work:?}/new/table"
+  if (cd "${work:?}" && diff -u "current/${exe_filename:?}" new/code); then
+    LogshNotice "The code of ${script:?} is unchanged."
+  else
+    LogshWarn "The code of ${script:?} changed. Review the diff above before you commit it: the script runs on every machine that uses it."
+  fi
+  VersenvReportTableChanges "${work:?}/current/table" "${work:?}/new/table"
+  # Write the new script next to the old one and rename it, so that the script is never half written.
+  staged=$(mktemp "$(dirname "${script:?}")/.${exe_filename:?}.XXXXXX")
+  cat "${work:?}/new/${exe_filename:?}" >"${staged:?}"
+  # mktemp creates the file with mode 600: give it the mode of a new executable under the umask.
+  chmod "$(printf '%o' "$((0777 & ~$(umask)))")" "${staged:?}"
+  mv -f "${staged:?}" "${script:?}"
+  staged=""
+  LogshNotice "Updated ${script:?}"
+)
+
+# VersenvCheckScript <file> <url> fails unless the file is a versenv script of this program, so that an
+# error page or the script of another program never replaces this script.
+VersenvCheckScript() {
+  local file="${1:?}" url="${2:?}"
+  if [[ "$(head -n 1 "${file:?}")" != "#!/usr/bin/env bash" ]] ||
+    ! grep -qxF "exe_filename=${exe_filename:?}" "${file:?}" ||
+    ! grep -qxF "# versenv common" "${file:?}" ||
+    [[ "$(grep -c '^# BEGIN versenv checksums' "${file:?}")" != 1 ]] ||
+    [[ "$(grep -c '^# END versenv checksums$' "${file:?}")" != 1 ]]; then
+    LogshError "${url:?} is not a versenv script of ${exe_filename:?}"
+    return 1
+  fi
+}
+
+# VersenvScriptPart <code|table> <script> prints the code or the checksum table of a script.
+# The table is the here-document in the "versenv checksums" block: its lines are data that the script only
+# prints. Every other line is code, including the lines that open and close the here-document, so that a
+# change to the code never hides in the table. Like bash, it ends the here-document at the first line that
+# is exactly EOF.
+VersenvScriptPart() {
+  awk -v part="${1:?}" -v open="  cat <<'EOF'" '
+    /^# BEGIN versenv checksums/ { block = 1 }
+    /^# END versenv checksums$/ { block = 0 }
+    heredoc && $0 == "EOF" { heredoc = 0 }
+    part == "code" && !heredoc { print }
+    part == "table" && heredoc { print }
+    block && !heredoc && $0 == open { heredoc = 1 }
+  ' "${2:?}"
+}
+
+# VersenvReportTableChanges <current table> <new table> reports the versions that the new table adds and
+# removes, and warns about the versions whose checksums it changes.
+VersenvReportTableChanges() {
+  local changes kind count versions
+  changes=$(awk '
+    FILENAME == ARGV[1] { current[$1] = $0; order[++n] = $1; next }
+    { seen[$1] = 1 }
+    !($1 in current) { added = added " " $1; a++ }
+    ($1 in current) && current[$1] != $0 { changed = changed " " $1; c++ }
+    END {
+      for (i = 1; i <= n; i++) if (!(order[i] in seen)) { removed = removed " " order[i]; r++ }
+      printf "added %d%s\nremoved %d%s\nchanged %d%s\n", a, added, r, removed, c, changed
+    }
+  ' "${1:?}" "${2:?}")
+  while read -r kind count versions; do
+    if [[ "${count}" -eq 0 ]]; then
+      continue
+    fi
+    case "${kind}" in
+    added | removed)
+      LogshNotice "The checksum table: ${count} version(s) ${kind}: ${versions}"
+      ;;
+    changed)
+      LogshWarn "The checksum table: the checksums of ${count} version(s) changed: ${versions}. A recorded row changes only when upstream replaces a file, so find out why before you commit it."
+      ;;
+    esac
+  done <<<"${changes}"
+  if [[ "${changes}" = "$(printf 'added 0\nremoved 0\nchanged 0')" ]]; then
+    LogshNotice "The checksum table is unchanged."
+  fi
 }
 
 MustFoundCommands() {

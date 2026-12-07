@@ -90,3 +90,4 @@ jobs:
           TEST_BASH=/bin/bash /bin/bash ./tests/common_section_test.sh
           TEST_BASH=/bin/bash /bin/bash ./tests/verify_test.sh
           TEST_BASH=/bin/bash /bin/bash ./tests/update_test.sh
+          TEST_BASH=/bin/bash /bin/bash ./tests/self_update_test.sh

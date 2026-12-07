@@ -82,6 +82,15 @@ Every script defines:
 - `checksums/keys/hashicorp.asc` is a copy of https://www.hashicorp.com/.well-known/pgp-key.txt . It is byte-identical to the Wayback Machine snapshot of 2026-09-10, taken before the incident.
 - The initial tables were checked against records that an attacker holding HashiCorp's credentials could not have changed: the `Last-Modified` times of the upstream files (none on or after 2026-12-05), artifacts downloaded before the incident, and the checksums that Scoop recorded before the incident. Signature dates and commits in HashiCorp's own repositories only corroborate them, because whoever holds the key or the token chooses those. The issue file has the details.
 
-## Out of scope
+## Updating the scripts
 
-- The integrity of the scripts themselves, which `install.sh` and `versenv self-update` download, is handled separately (`issues/2026-12-08-01-24-fix-verify-versenv-scripts-on-install-and-self-update.md`).
+- `install.sh` and `versenv self-update` download `bin/<tool>` from the latest commit of this repository (`https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/<tool>`) and do not verify it. Whoever controls this repository or the GitHub account that maintains it can change what they download.
+- Users keep the scripts in their repositories, so a script changes on a user's machine only when the user updates it and commits the change. The review of that change is the defense, and `versenv self-update` makes it practical:
+  - It prints the diff of the code apart from that of the checksum table, which changes every week, and warns when the code changed.
+  - The table is the lines of the here-document between `# BEGIN versenv checksums` and `# END versenv checksums`. Every other line, including the lines that open and close the here-document, is code. The here-document ends at the first line that is exactly `EOF`, as in bash, so no line of the table can hide code.
+  - It lists the versions that the table added and removed, and warns when the checksums of a recorded version changed.
+  - It refuses a download that is not a versenv script of the same program: the first line must be `#!/usr/bin/env bash`, and the script must have the line `exe_filename=<tool>`, the line `# versenv common`, and exactly one table.
+  - It downloads into a directory that `mktemp -d` creates, and writes the new script next to the old one before it renames it, so a failed or interrupted update leaves the old script in place. `install.sh` writes each script in the same way.
+- The first install trusts GitHub and this repository, and so does the first `self-update` of a script from before this design.
+- Not covered: a user who commits an update without reading it, an update that is merged automatically, and a script run right after the one-liner that downloads it.
+- Signing the code part of each script with a key outside GitHub would cover a compromise of this repository without the user's review. It needs a key that the maintainer keeps and a signature for each change of the code, so it is left for later. The code and the table are already separated, so a signature can cover the code alone and leave the weekly table updates automatic. `issues/completed/2026-12-08-01-24-fix-verify-versenv-scripts-on-install-and-self-update.md` records the options and the decision, and `issues/2026-12-08-07-42-feat-sign-the-code-of-versenv-scripts.md` tracks the signature.

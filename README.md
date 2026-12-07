@@ -149,7 +149,7 @@ on darwin_amd64
   - A version runs only after `VERSENV_COOLDOWN_DAYS` days (default: 7) have passed since it was published, even when you name it.
   - Without `<TOOL>_VERSION`, or with `latest` or `stable`, the latest version in the table that has passed the cooldown runs.
   - A version outside the table runs only when `<TOOL>_CHECKSUM` is the sha256 of the file that the table would pin, such as `TERRAFORM_CHECKSUM` for the `SHA256SUMS` of `terraform`, or `KUBECTL_CHECKSUM` for the `kubectl` binary of your platform. Copy it from [`checksums/<tool>.tsv`](/checksums) if the version is there; otherwise, verify the release yourself first.
-  - A weekly workflow opens a pull request that adds new versions, after checking their signatures where upstream signs them. Run `versenv self-update` to get the latest table.
+  - A weekly workflow opens a pull request that adds new versions, after checking their signatures where upstream signs them. Run [`versenv self-update`](#versenv-self-update) to get the latest table, and review what it prints.
   - `versenv stables` prints the versions in the table that have passed the cooldown. `versenv versions` prints every version upstream.
 - [SPEC.md](/SPEC.md) describes the design.
 
@@ -202,3 +202,17 @@ on darwin_amd64
     ########################################################################################## 100.0%
     2022-04-11T04:03:01+09:00 [   NOTICE] Complete!
     ```
+
+### `versenv self-update`
+
+- `<tool> versenv self-update` replaces the script with the latest one in this repository:
+
+  ```console
+  $ ./bin/terraform versenv self-update
+  ```
+
+- versenv does not verify the scripts themselves. Commit them to your repository, and review each update before you commit it, as you review any other change to your code. `self-update` makes that review practical:
+  - It prints the diff of the code apart from the checksum table, and warns when the code changed. The code rarely changes, while the table changes every week.
+  - It lists the versions that the table added and removed, and warns when the checksums of a recorded version changed. A recorded row changes only when upstream replaces a file, so find out why before you commit it.
+  - It refuses a download that is not a versenv script of the same program, and replaces the script only after the download completes.
+- `install.sh` and the one-liners above download the scripts from the latest commit of this repository, so the first install trusts GitHub and this repository. Read the scripts before you commit them.
