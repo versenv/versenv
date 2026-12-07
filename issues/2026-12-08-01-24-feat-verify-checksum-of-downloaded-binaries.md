@@ -31,16 +31,16 @@ High 。署名鍵が漏れた可能性があり、 GPG 署名の検証では侵�
 
 ## 完了条件
 
-- [ ] 検証の流れ (cache 確認 → download → 照合 → 展開 → 検証済みの印) を `# versenv common` に実装し、 tool 固有の部分は URL と展開方法などの関数だけにする
-- [ ] 23 本すべての `# versenv common` 以降が一致し、 `test.sh` がそれを機械的に検査する
-- [ ] terraform と packer が、全 stable 版の `checksums/<tool>.tsv` と、その最新 100 版から生成した埋め込みの表を持つ
-- [ ] terraform と packer の初期値を、 GPG 署名・ `Last-Modified` ・上流以外の記録で照合した結果をこの issue に記録する
-- [ ] 表に無い版は `<TOOL>_CHECKSUM` の指定が無ければエラーになる
-- [ ] `<TOOL>_VERSION` が未設定・ `latest` ・ `stable` のとき、表の中で cooldown を過ぎた最新の版を使う
-- [ ] `VERSENV_COOLDOWN_DAYS` (既定 7) が、明示した版にも効く
-- [ ] `versenv stables` は表から、 `versenv versions` は上流から一覧する
-- [ ] 検証済みの印が無い cache は 1 回だけ取り直して照合する
-- [ ] 改ざんした成果物の拒否・表に無い版・ cooldown ・印の無い cache を、 local の fixture で検査する test がある (`/bin/bash` 3.2 でも通る)
+- [x] 検証の流れ (cache 確認 → download → 照合 → 展開 → 検証済みの印) を `# versenv common` に実装し、 tool 固有の部分は URL と展開方法などの関数だけにする
+- [x] 23 本すべての `# versenv common` 以降が一致し、 `test.sh` がそれを機械的に検査する
+- [x] terraform と packer が、全 stable 版の `checksums/<tool>.tsv` と、その最新 100 版から生成した埋め込みの表を持つ
+- [x] terraform と packer の初期値を、 GPG 署名・ `Last-Modified` ・上流以外の記録で照合した結果をこの issue に記録する
+- [x] 表に無い版は `<TOOL>_CHECKSUM` の指定が無ければエラーになる
+- [x] `<TOOL>_VERSION` が未設定・ `latest` ・ `stable` のとき、表の中で cooldown を過ぎた最新の版を使う
+- [x] `VERSENV_COOLDOWN_DAYS` (既定 7) が、明示した版にも効く
+- [x] `versenv stables` は表から、 `versenv versions` は上流から一覧する
+- [x] 検証済みの印が無い cache は 1 回だけ取り直して照合する
+- [x] 改ざんした成果物の拒否・表に無い版・ cooldown ・印の無い cache を、 local の fixture で検査する test がある (`/bin/bash` 3.2 でも通る)
 - [ ] 週 1 回の定期実行の CI が、公開から 7 日経った版を表に加える PR を作る (自動 merge しない)
 - [ ] 残り 21 本も表を持つ
 - [ ] README と SPEC.md を更新する
@@ -76,3 +76,10 @@ SPEC.md を参照。
   - `ScoopInstaller/Main` (HashiCorp と無関係の org が管理する Windows 向けの package manager) の `bucket/packer.json` と `bucket/terraform.json` の、 2026-12-05 より前の commit に記録された Windows の zip の sha256 が、すべて上流の `SHA256SUMS` の行と一致した。範囲は packer 1.7.8 〜 1.16.3 の 40 版と terraform 1.16.1 〜 1.17.3 の 10 版
   - 侵害前の証拠として扱えるのは、 S3 が付ける `Last-Modified` (upload した者が変えられない) と、 HashiCorp 以外の者が侵害前に記録した値 (管理者の手元の cache と Scoop) だけである
   - 結論: 現在の上流の `SHA256SUMS` を初期値に採用する。ただし初期値も CI と同じく公開から 7 日経った版だけを入れるため、 terraform 1.17.3 (`Last-Modified` 2026-12-02 13:43:33 GMT 、照合時点で約 5.1 日) は今回の表に入れない。 `TERRAFORM_VERSION` が未設定のときに使う版は当面 1.17.2 になる
+- 2026-12-08 02:21: PR 1 の実装を終えた
+  - `checksums/update.sh` で表を作った。 terraform 289 版と packer 137 版 (stable 版のうち公開から 7 日経ったもの) 。 terraform 1.17.3 は公開から 7 日未満のため入っていない。全 426 行の sha256 が、 01:35 に照合した `SHA256SUMS` と一致した
+  - 署名の検証は `gpgv` で行う。 `gpg --import` は gpg-agent に接続できない環境で exit 2 になり、 `gpgv` は trust database も gpg-agent も要らないため
+  - `$(...)` の中では `set -e` が効かないため、 `VERSENV_COOLDOWN_DAYS` が不正なとき cooldown 0 として最新版を解決する経路があった。各 status を明示的に検査するよう直し、 test を加えた
+  - 実装を壊した複製 9 種 (照合が常に成功する・ cooldown を検査しない・印を検査しない・失敗時に cache を消さない など) で、 `tests/verify_test.sh` がすべて失敗することを確かめた
+  - 実際の network で、 `TERRAFORM_VERSION` が未設定なら 1.17.2 を使うこと、 1.17.3 (表に無い) と 1.0.0 (表の 100 版より古い) を拒否すること、誤った `TERRAFORM_CHECKSUM` を拒否することを確かめた
+  - `.github/workflows/update-checksums.yml` は default branch に入るまで実行できないため、まだ動かしていない
