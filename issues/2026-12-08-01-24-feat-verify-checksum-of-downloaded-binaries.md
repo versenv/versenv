@@ -63,7 +63,7 @@ SPEC.md を参照。
   - checksum を公開していない: arcgen ・ aws ・ ddlctl ・ direnv ・ typos
   - SHA-1 だけ: ghq (`SHASUMS`)
   - 成果物ごとの checksum file: kubectl ・ helm ・ sccache
-  - それ以外は `<hash>  <file>` 形式の sha256 の checksum file を公開している
+  - ~~それ以外は `<hash>  <file>` 形式の sha256 の checksum file を公開している~~ (03:20 訂正: protoc も protoc の zip の checksum file を公開していない。 v33.0 の release にあるのは zip と in-toto の attestation (`.jsonl`) だけで、 attestation が protoc の zip を対象に含むかは未調査。 protoc 以外は sha256 の checksum file を公開している)
 - 2026-12-08 01:20: HashiCorp の公開鍵 (`https://www.hashicorp.com/.well-known/pgp-key.txt`) は Wayback Machine に 2026-09-10 の snapshot がある。侵害前の記録として鍵の照合に使える
 - 2026-12-08 01:20: 管理者の手元の cache に、 2026-12-05 より前に download した terraform の darwin_arm64 の zip が 1.7.0 〜 1.17.1 の範囲で残っている。上流以外の記録として初期値の照合に使える
 - 2026-12-08 01:35: terraform と packer の初期値の照合結果
@@ -83,3 +83,18 @@ SPEC.md を参照。
   - 実装を壊した複製 9 種 (照合が常に成功する・ cooldown を検査しない・印を検査しない・失敗時に cache を消さない など) で、 `tests/verify_test.sh` がすべて失敗することを確かめた
   - 実際の network で、 `TERRAFORM_VERSION` が未設定なら 1.17.2 を使うこと、 1.17.3 (表に無い) と 1.0.0 (表の 100 版より古い) を拒否すること、誤った `TERRAFORM_CHECKSUM` を拒否することを確かめた
   - `.github/workflows/update-checksums.yml` は default branch に入るまで実行できないため、まだ動かしていない
+- 2026-12-08 03:20: PR 2 ( https://github.com/versenv/versenv/pull/56 ) を draft で作成した。対象は sha256 の checksum file を公開している 11 本 (buf ・ eksctl ・ fzf ・ gitleaks ・ golangci-lint ・ goreleaser ・ hammer ・ migrate ・ sops ・ stern ・ tflint)
+  - `checksums/update.sh` は `bin/<tool>` を subshell で source し、 `uname` を差し替えて 4 platform の URL を得る。 URL の組み立てを `bin/<tool>` と `checksums/update.sh` で二重に持たないため
+  - 上流に成果物が無い版 (release の無い tag や、 `bin/<tool>` が指す file の無い release) は飛ばす。記録済みのどの版より新しい版で起きた場合は、上流が file 名を変えた疑いがあるため、他の版と tool を記録してから exit 3 で終わる。 workflow は PR を開いてから失敗する
+  - 毎週の再照合の対象が 13 本に増えるため、 workflow の timeout を 60 分から 120 分にした
+  - 上流の癖:
+    - fzf: 0.54.0 より前の tag に `v` が無い。 0.54.2 より前の darwin 向けは zip
+    - goreleaser: 旧 script は `goreleaser_Linux_aarch64` を探していたが、その名前の成果物は無い (`arm64` が正しい)
+    - sops: 3.8.0 より前は checksum file が無い。表に入らず、 checksum file 型の検証は checksum file を前提とするため `SOPS_CHECKSUM` を指定しても実行できない
+  - 表の最古の版が以後の記録の下限になる。 `checksums/update.sh` は最古の版より新しい版だけを候補にするため、 `bin/<tool>` を直して古い版に対応させた場合は tsv を消して作り直す
+  - Apple silicon 向けの build が無い古い版 (fzf 0.24.0 ・ gitleaks 8.0.3 など) は、 darwin arm64 では "does not list" のエラーになる。旧 script でも失敗していた
+- 2026-12-08 03:20: 残りの tool の方針
+  - checksum を公開していない 7 本 (arcgen ・ aws ・ ddlctl ・ direnv ・ ghq ・ protoc ・ typos) は、公開から 7 日経った時点で download した成果物の sha256 を記録する。上流が保証する値ではないことを SPEC.md に明記した。 ghq の `SHASUMS` は SHA-1 のため使わない
+  - 上の型は初回に最新 100 版だけを記録し、記録済みの行を毎週は再照合しない。再照合すると毎週すべての成果物を download することになるため
+  - aws (aws-cli) は GitHub の source archive の sha256 を固定し、それを build する
+  - 最後の PR で、表を持たない script 向けの旧経路を `# versenv common` から消す
