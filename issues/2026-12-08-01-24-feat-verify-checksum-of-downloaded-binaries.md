@@ -100,7 +100,7 @@ SPEC.md を参照。
   - 最後の PR で、表を持たない script 向けの旧経路を `# versenv common` から消す
 - 2026-12-08 04:00: 成果物ごとに checksum file を置く 3 本 (helm ・ kubectl ・ sccache) の調査
   - helm: `.sha256sum` は 3.0.0 ・ 3.5.0 ・ 3.5.1 などに無いが、 `.sha256` は 2.0.0 ・ 3.0.0 ・ 3.18.0 ・ 4.3.3 のいずれにもある。 `.sha256` を使う (01:10 の時点では `.sha256sum` を想定していた)
-  - kubectl: `.sha256` は 1.16.0 から。それより前の版は binary があっても表に入らない
+  - kubectl: ~~`.sha256` は 1.16.0 から。それより前の版は binary があっても表に入らない~~ (04:05 訂正: 1.13.11 ・ 1.14.7 ・ 1.15.4 以降の patch 版にもあった。 1.15.0 と 1.16.0 だけを調べて境界を推測していた。表は 1.13.11 から 1.37.3 までの 350 行で、 `.sha256` の無い版は binary があっても表に入らない)
   - sccache: 0.2.15 より前の版は、 `bin/sccache` が指す名前の成果物が無く表に入らない
   - この型の行は platform ごとの sha256 を並べる。 Apple silicon 向けの build が無い版 (helm 3.4.0 など) は、 darwin arm64 では download が 404 で失敗する (旧 script と同じ)
-  - 表の作成にかかった時間: sccache 456 秒、 helm 1195 秒。版ごとに 4 platform の checksum file を取得するため、毎週の再照合もこの型が長い
+  - 表の作成にかかった時間: sccache 456 秒、 helm 1195 秒、 kubectl 2383 秒。版ごとに 4 platform の checksum file を取得するため、毎週の再照合もこの型が長い
