@@ -9,7 +9,8 @@ on:
 
 jobs:
   auto-assign:
-    if: github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]'
+    # A bot, such as the GitHub App that opens the pull request of update-checksums, cannot be an assignee.
+    if: github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

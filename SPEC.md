@@ -75,7 +75,7 @@ Every script defines:
 - It writes the tsv after each recorded version, so a failure keeps what it has recorded.
 - `.github/workflows/update-checksums.yml` runs `checksums/update.sh` every week and on demand, runs the tests, and opens or updates a pull request from `feature/update-checksums`. It never merges. When `checksums/update.sh` exits with 3, the workflow still opens the pull request, and then fails.
 - Before merging, a maintainer checks that each new version is a genuine release: the upstream release notes and announcements, and no report of an incident.
-- A pull request that GitHub Actions opens with `GITHUB_TOKEN` does not trigger other workflows. Close and reopen it to run the checks.
+- A GitHub App opens the pull request, because a pull request that `GITHUB_TOKEN` opens does not trigger other workflows, and the checks would not run on it. The App has write access to Contents and Pull requests, and is installed only on this repository. Its client ID and private key are the secrets `UPDATE_CHECKSUMS_APP_CLIENT_ID` and `UPDATE_CHECKSUMS_APP_PRIVATE_KEY` of the environment `update-checksums`, which only `main` can use. The workflow runs `checksums/update.sh` and the tests in a job without secrets, because a secret that any step of a job uses reaches the runner when the job starts. That job passes its changes as a patch to a second job, which alone uses the environment: it applies the patch, refuses one that changes files outside `checksums/` and `bin/`, and executes nothing from the first job.
 
 ### The HashiCorp key and the initial tables
 

@@ -132,3 +132,15 @@ SPEC.md を参照。
   - `VersenvHasChecksumTable` と、 `GetProgramLatestStableVersion` ・ `SubcommandGetProgramStableVersions` ・ `ExecProgram` へ分岐していた箇所を削除した。表を失った script が、検証なしで download して動く経路が残らない
   - `tests/common_section_test.sh` は、すべての script に表・ hook の関数・ tsv があることを検査する。 `bin/ghq` の表を消した複製で FAIL することを確かめた
   - 残る完了条件は週次の CI だけ。 main で定期実行 (月曜 00:00 UTC) か手動実行が PR を作った時点で check し、この issue を `issues/completed/` へ移す
+- 2026-12-08 05:50: 週次の workflow が PR を作れないことが分かり、 GitHub App の token で PR を作るようにした
+  - workflow は `github.token` で `gh pr create` するが、 repo の設定「Allow GitHub Actions to create and approve pull requests」が OFF (`actions/permissions/workflow` の `can_approve_pull_request_reviews: false`) で、 repo 側の画面では ON にできなかった。 org 側の設定で止まっている可能性が高いが、 org の設定は読む権限が無く未確認
+  - 案: (A) org と repo の設定を ON にする、 (B) versenv だけに install した GitHub App の token で PR を作る、 (C) workflow は branch の push までにして PR は人が作る。 B を採った
+    - A は org の全 repo の workflow に PR の作成と承認を開き、さらに `GITHUB_TOKEN` が作った PR では他の workflow が動かない。週次の PR は `bin/` の表を書き換えるため、表と tsv の照合などの check が自動で走らない形は避けた
+    - C は毎週の人手と、 branch ができたことに気付く仕組みが要る
+    - B の負担は App の private key を secret として管理すること
+  - App は Contents と Pull requests の write だけを持ち、 versenv にだけ install した。 client ID と private key は environment `update-checksums` の secret (`UPDATE_CHECKSUMS_APP_CLIENT_ID` ・ `UPDATE_CHECKSUMS_APP_PRIVATE_KEY`) で、 environment は `main` からだけ使える
+  - job を 2 つに分けた。上流の file を download し test する job は secret を持たず、変更を patch として artifact で渡す。鍵を使う job は patch を当て、 `checksums/` と `bin/` の外を変える patch を拒み、前の job が作った物を実行しない。同じ job の中では、後の step で使う secret も job の開始時から runner に渡り、 runner では sudo も使えるため、 step の順序 (token を download の後に作る) だけでは鍵を守れない。最初の版は step の順序で分けており、 review で誤りと分かって直した
+  - `github.token` は両方の job で `contents: read` にし、 `actions/checkout` は credential を残さない
+  - App が作る PR では他の workflow が動くため、 `auto-assign` が bot を assignee にしようとして失敗する。 PR の作者が bot なら `auto-assign` を飛ばすようにした。 `label-checker` は title の `chore(checksums):` から `chore` を付ける。 `task-list-checker` は、 PR 本文の「Each version is a genuine release」に maintainer が check を付けるまで失敗し、 merge 前の確認を強制する
+  - PR: https://github.com/versenv/versenv/pull/60
+  - environment が `main` に限るため、 branch 上で workflow を試せない。動作の確認は main に入れた後の手動実行で行う。表は今日作ったばかりで、今実行しても新しい版が無く、 App の token を作る job まで進まない見込み (未実測) 。 terraform 1.17.3 が 7 日の cooldown を越える 2026-12-09 22:43 JST 以降の手動実行か、 2026-12-14 の定期実行で確かめる
