@@ -66,3 +66,13 @@ SPEC.md を参照。
   - それ以外は `<hash>  <file>` 形式の sha256 の checksum file を公開している
 - 2026-12-08 01:20: HashiCorp の公開鍵 (`https://www.hashicorp.com/.well-known/pgp-key.txt`) は Wayback Machine に 2026-09-10 の snapshot がある。侵害前の記録として鍵の照合に使える
 - 2026-12-08 01:20: 管理者の手元の cache に、 2026-12-05 より前に download した terraform の darwin_arm64 の zip が 1.7.0 〜 1.17.1 の範囲で残っている。上流以外の記録として初期値の照合に使える
+- 2026-12-08 01:35: terraform と packer の初期値の照合結果
+  - `Last-Modified`: terraform の stable 290 版と packer の stable 137 版について、 `SHA256SUMS` ・ `.72D7468F.sig` ・ `.sig` ・ 4 platform の zip を HEAD で確認した。 2026-12-05 以降の値は 0 件。最新は terraform 1.17.3 の `SHA256SUMS` (2026-12-02 13:43:33 GMT) と packer 1.16.3 の `SHA256SUMS` (2026-11-25)。古い版の `SHA256SUMS` は 2022-05-09 に再 upload されている (再署名に伴うものとみられる)
+  - 公開鍵: Wayback Machine の 2026-09-10 の snapshot (`https://web.archive.org/web/20260910075836id_/https://www.hashicorp.com/.well-known/pgp-key.txt` 、 gzip で返る) を展開した内容は、現在の鍵 file と byte 単位で一致した。 fingerprint は `C874011F0AB405110D02105534365D9472D7468F`
+  - GPG 署名: 427 件 (terraform 290 ・ packer 137) の `SHA256SUMS` すべてが上記の鍵の subkey `374EC75B485913604A831CC7C820C6D5CD27AB87` で正しく署名されていた。署名日時が 2026-12-05 以降のものは 0 件 (最新は terraform 1.17.3 の 2026-12-02) 。ただし署名日時は署名鍵の持ち主が自由に決められ、漏れた鍵なら遡った日時でも署名できるため、侵害前の証拠にはならない (補強に留まる)
+  - 管理者の手元の cache: 2026-12-05 より前に download した terraform の darwin_arm64 の zip 28 個 (1.7.0 ・ 1.10.5 〜 1.17.1 の一部) の sha256 が、すべて上流の `SHA256SUMS` の行と一致した
+  - `hashicorp/homebrew-tap`: 2026-12-05 より前の commit の `Formula/packer.rb` (packer 1.8.6 〜 1.16.3 の 30 版) と `Formula/terraform.rb` (terraform 1.16.5 〜 1.17.3 の 6 版) の sha256 が、すべて上流の `SHA256SUMS` と一致した。 packer 1.8.6 だけは bump の commit の darwin の 2 件が不一致だったが、 2023-03-20 の commit `Update SHASUMS (#218)` 以後は一致する (darwin の成果物を 2023 年に差し替えた記録とみられる) 。ただし同じ HashiCorp の org の bot が更新する repo で、 commit の日時も commit した者が決められるため、上流以外の記録には当たらない (補強に留まる)
+- 2026-12-08 01:44: 上流以外の記録を追加で照合した
+  - `ScoopInstaller/Main` (HashiCorp と無関係の org が管理する Windows 向けの package manager) の `bucket/packer.json` と `bucket/terraform.json` の、 2026-12-05 より前の commit に記録された Windows の zip の sha256 が、すべて上流の `SHA256SUMS` の行と一致した。範囲は packer 1.7.8 〜 1.16.3 の 40 版と terraform 1.16.1 〜 1.17.3 の 10 版
+  - 侵害前の証拠として扱えるのは、 S3 が付ける `Last-Modified` (upload した者が変えられない) と、 HashiCorp 以外の者が侵害前に記録した値 (管理者の手元の cache と Scoop) だけである
+  - 結論: 現在の上流の `SHA256SUMS` を初期値に採用する。ただし初期値も CI と同じく公開から 7 日経った版だけを入れるため、 terraform 1.17.3 (`Last-Modified` 2026-12-02 13:43:33 GMT 、照合時点で約 5.1 日) は今回の表に入れない。 `TERRAFORM_VERSION` が未設定のときに使う版は当面 1.17.2 になる
