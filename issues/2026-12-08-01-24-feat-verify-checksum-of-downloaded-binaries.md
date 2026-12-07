@@ -128,3 +128,7 @@ SPEC.md を参照。
   - 表は script に埋め込まれるため、 script を更新しない限り、その job は表の最新版より先へ上げない
   - その job で `versenv self-update` した script を実行すると、 versenv の main が侵害された時に、その script が利用側の CI の secret (PR を作る token など) を持って動く。 bot が作る PR の CI (terraform plan など) でも、 review の前に実行される。 self-update は、人が実行して review する PR で行うのが安全
   - README に利用側への注意として書くかは未決
+- 2026-12-08 05:15: 最後の PR で、表を持たない script 向けの旧経路を `# versenv common` から消した ( https://github.com/versenv/versenv/pull/59 、 https://github.com/versenv/versenv/pull/58 の上に積む)
+  - `VersenvHasChecksumTable` と、 `GetProgramLatestStableVersion` ・ `SubcommandGetProgramStableVersions` ・ `ExecProgram` へ分岐していた箇所を削除した。表を失った script が、検証なしで download して動く経路が残らない
+  - `tests/common_section_test.sh` は、すべての script に表・ hook の関数・ tsv があることを検査する。 `bin/ghq` の表を消した複製で FAIL することを確かめた
+  - 残る完了条件は週次の CI だけ。 main で定期実行 (月曜 00:00 UTC) か手動実行が PR を作った時点で check し、この issue を `issues/completed/` へ移す
