@@ -210,8 +210,7 @@ ScriptCall() {
 # ScriptSidecarSuffix <tool> prints the suffix of the checksum file that upstream publishes next to each artifact.
 ScriptSidecarSuffix() {
   case "${1:?}" in
-  helm) echo .sha256sum ;;
-  kubectl | sccache) echo .sha256 ;;
+  helm | kubectl | sccache) echo .sha256 ;;
   esac
 }
 
