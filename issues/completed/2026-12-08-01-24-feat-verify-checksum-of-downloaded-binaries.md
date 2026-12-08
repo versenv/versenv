@@ -154,3 +154,4 @@ SPEC.md を参照。
   - 毎日にすると、版を使えるまでが公開から 7〜14 日ではなく 7〜8 日になる
   - 週 1 回にする理由: merge は maintainer の review を通すので、使えるまでの速さは実行の頻度より review の頻度で決まる。 workflow は実行のたびに PR を force push して本文を上書きするので、毎日では review の check が毎日外れる。記録済みの版の再照合のための download も 7 倍になる
   - 急ぐ版は手動実行するか、利用者が `<TOOL>_CHECKSUM` で使う
+- 2026-12-09 04:48: maintainer が PR #65 の check list (各版が本物の release であること) を確認して approve し、 merge した
