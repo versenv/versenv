@@ -18,6 +18,6 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: hakadoriya/github-actions-task-list-checker@v0.0.2
+      - uses: hakadoriya/github-actions-task-list-checker@1cc4753c53f684b3eb1057e572d69ef1ae27736a # v0.0.2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}

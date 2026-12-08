@@ -14,7 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  id-token: write
   contents: read
 
 env:
@@ -28,7 +27,9 @@ jobs:
   typo-checker: # NOTE: for Branch protection rule `Status checks that are required.`
     runs-on: ubuntu-latest # ref. https://docs.github.com/en/free-pro-team@latest/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: DEBUG
         shell: bash
         run: |
@@ -43,6 +44,6 @@ jobs:
           ================================================================
           DEBUG_DOC
       # ref: https://github.com/crate-ci/typos
-      - uses: crate-ci/typos@master
+      - uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
       # ref: https://github.com/streetsidesoftware/cspell-action
-      - uses: streetsidesoftware/cspell-action@v8
+      - uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39 # v9.3.0

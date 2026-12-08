@@ -8,6 +8,9 @@ updates:
       day: "monday"
       time: "11:00"
       timezone: "Asia/Tokyo"
+    # Wait 7 days after a release before proposing it, as versenv does for the tools it runs.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci(github-actions): "
     labels:

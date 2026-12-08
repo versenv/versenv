@@ -144,3 +144,4 @@ SPEC.md を参照。
   - App が作る PR では他の workflow が動くため、 `auto-assign` が bot を assignee にしようとして失敗する。 PR の作者が bot なら `auto-assign` を飛ばすようにした。 `label-checker` は title の `chore(checksums):` から `chore` を付ける。 `task-list-checker` は、 PR 本文の「Each version is a genuine release」に maintainer が check を付けるまで失敗し、 merge 前の確認を強制する
   - PR: https://github.com/versenv/versenv/pull/60
   - environment が `main` に限るため、 branch 上で workflow を試せない。動作の確認は main に入れた後の手動実行で行う。表は今日作ったばかりで、今実行しても新しい版が無く、 App の token を作る job まで進まない見込み (未実測) 。 terraform 1.17.3 が 7 日の cooldown を越える 2026-12-09 22:43 JST 以降の手動実行か、 2026-12-14 の定期実行で確かめる
+- 2026-12-08 11:19: PR #64 で `update-checksums.yml` の `actions/checkout` を v6.1.0 から v7.0.1 にした (SHA で参照)。上の初回の実行は v7.0.1 で動く
