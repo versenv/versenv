@@ -90,3 +90,4 @@ Medium 。 versenv の GitHub account や repo が侵害されると全利用者
   - 対処: `self-update` は表の全行が `<version> <published epoch> <sha256>...` の形であることを確かめ、そうでなければ拒否する (`VersenvCheckTable`)。実行時も公開時刻が数字であることを確かめてから算術式に渡す
   - 表の他の欄: 版は実行時に `^[0-9A-Za-z][0-9A-Za-z._+-]*$` で検査済み。 sha256 は文字列の完全一致でしか比べない (`VersenvContains`)。 `VersenvStableVersions` は公開時刻を awk の数値として扱う
 - 2026-12-08 08:05: 公開済みの v0.1.0 の script も、公開時刻を同じく算術式で評価する。悪意のある行が届くのは script の更新経由だけで、旧 `self-update` はそれを `diff -u` の全文で示す。修正を含む release (v0.1.1) を出すかは maintainer の判断待ち
+- 2026-12-08 11:03: maintainer の判断で v0.1.1 を出す。 README の修正 (PR #63) の merge 後に出す
