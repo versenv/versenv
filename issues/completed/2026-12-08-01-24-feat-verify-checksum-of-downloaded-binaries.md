@@ -2,7 +2,7 @@
 
 - Priority: High
 - Created: 2026-12-08 01:24 JST
-- Completed:
+- Completed: 2026-12-09 04:43 JST
 - Model: Claude Opus 5.5
 - Branch: feature/breaking-change-verify-checksum
 
@@ -41,7 +41,7 @@ High 。署名鍵が漏れた可能性があり、 GPG 署名の検証では侵�
 - [x] `versenv stables` は表から、 `versenv versions` は上流から一覧する
 - [x] 検証済みの印が無い cache は 1 回だけ取り直して照合する
 - [x] 改ざんした成果物の拒否・表に無い版・ cooldown ・印の無い cache を、 local の fixture で検査する test がある (`/bin/bash` 3.2 でも通る)
-- [ ] 週 1 回の定期実行の CI が、公開から 7 日経った版を表に加える PR を作る (自動 merge しない)
+- [x] 週 1 回の定期実行の CI が、公開から 7 日経った版を表に加える PR を作る (自動 merge しない) — `.github/workflows/update-checksums.yml` (PR #60) 。 main での手動実行 https://github.com/versenv/versenv/actions/runs/48141177867 が PR #65 を作った。定期実行も同じ job を動かす
 - [x] 残り 21 本も表を持つ
 - [x] README と SPEC.md を更新する
 
@@ -145,3 +145,12 @@ SPEC.md を参照。
   - PR: https://github.com/versenv/versenv/pull/60
   - environment が `main` に限るため、 branch 上で workflow を試せない。動作の確認は main に入れた後の手動実行で行う。表は今日作ったばかりで、今実行しても新しい版が無く、 App の token を作る job まで進まない見込み (未実測) 。 terraform 1.17.3 が 7 日の cooldown を越える 2026-12-09 22:43 JST 以降の手動実行か、 2026-12-14 の定期実行で確かめる
 - 2026-12-08 11:19: PR #64 で `update-checksums.yml` の `actions/checkout` を v6.1.0 から v7.0.1 にした (SHA で参照)。上の初回の実行は v7.0.1 で動く
+- 2026-12-09 04:43: maintainer が main で `update-checksums` を手動実行し (https://github.com/versenv/versenv/actions/runs/48141177867) 、成功した。 GitHub App が PR #65 を作った
+  - job `update` は 17 分 11 秒、 `open-pull-request` は 14 秒。手元で測った 52 分より短い。 `actions/checkout` v7.0.1 (PR #64) で動いた
+  - 記録した版: aws 2.43.0 ・ 2.43.1 、 typos 1.53.0 。 terraform 1.17.3 は cooldown が 2026-12-09 22:43 JST に明けるので、まだ入らない
+  - PR #65 では他の workflow も動いた。 `label-checker` が `chore` を付け、 CODEOWNERS で review が依頼された。 `auto-assign` は作者が bot なので飛ばされた。 `task-list-checker` は maintainer が check を付けるまで失敗する
+  - PR #65 の中身を手元で別に照合した。 typos 1.53.0 の 4 つの sha256 は GitHub が release asset に付ける digest と一致した (release は immutable) 。 aws 2.43.0 ・ 2.43.1 の source archive は手元で download した sha256 と一致した。 published の epoch は PR 本文の時刻と一致した
+- 2026-12-09 04:43: maintainer の判断で、定期実行は週 1 回のままにする
+  - 毎日にすると、版を使えるまでが公開から 7〜14 日ではなく 7〜8 日になる
+  - 週 1 回にする理由: merge は maintainer の review を通すので、使えるまでの速さは実行の頻度より review の頻度で決まる。 workflow は実行のたびに PR を force push して本文を上書きするので、毎日では review の check が毎日外れる。記録済みの版の再照合のための download も 7 倍になる
+  - 急ぐ版は手動実行するか、利用者が `<TOOL>_CHECKSUM` で使う

@@ -12,7 +12,7 @@
 
 ## 経緯
 
-[issue 2026-12-08-01-24](../2026-12-08-01-24-feat-verify-checksum-of-downloaded-binaries.md) の議論で判明。各 script に checksum の表を埋め込むと、その表は script の取得経路で利用者に届く。この経路が書き換えられると表ごと差し替えられる。
+[issue 2026-12-08-01-24](2026-12-08-01-24-feat-verify-checksum-of-downloaded-binaries.md) の議論で判明。各 script に checksum の表を埋め込むと、その表は script の取得経路で利用者に届く。この経路が書き換えられると表ごと差し替えられる。
 
 ## 優先度根拠
 
