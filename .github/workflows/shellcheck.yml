@@ -22,7 +22,6 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  id-token: write
   contents: read
 
 env:
@@ -38,7 +37,7 @@ jobs:
     outputs:
       skip: ${{ steps.paths-filter.outputs.skip }}
     steps:
-      - uses: hakadoriya/github-actions-paths-filter-alternative@v1.0.1
+      - uses: hakadoriya/github-actions-paths-filter-alternative@3dd04f1a3f6cc3bc6eba8ab4f9748f0e33aee5b1 # v1.0.2
         id: paths-filter
         with:
           paths-ignore: |-
@@ -57,7 +56,9 @@ jobs:
     needs: paths-filter
     if: ${{ needs.paths-filter.outputs.skip != 'true' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: DEBUG
         shell: bash
         run: |
