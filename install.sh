@@ -92,7 +92,7 @@ Main() {
   local install_dir && install_dir=$(echo "${VERSENV_PATH:-"${PWD:-.}"}" | sed "s|//*|/|g; s|/$||")
   # main
   LogshNotice "Start downloading versenv scripts (${scripts[*]}) to ${install_dir:?}"
-  LogshRun mkdir -p "${install_dir:?}"
+  LogshExec mkdir -p "${install_dir:?}"
   for versenv_script_name in "${scripts[@]}"; do
     InstallVersenvScript "${versenv_script_name:?}" "${install_dir:?}"
   done
