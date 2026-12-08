@@ -3,7 +3,7 @@
 set -Eeu -o pipefail
 
 # HOW TO USE
-# $ curl --tlsv1.2 -fLRSs https://raw.githubusercontent.com/versenv/versenv/HEAD/download.sh | INSTALL_DIR=/tmp/versenv/bin bash
+# $ curl --tlsv1.2 -fLRSs https://raw.githubusercontent.com/versenv/versenv/HEAD/install.sh | VERSENV_SCRIPTS=kubectl,terraform VERSENV_PATH=./bin bash
 
 # LICENSE: https://github.com/hakadoriya/log.sh/blob/HEAD/LICENSE
 # Common
@@ -43,9 +43,18 @@ InstallVersenvScript() {
   local install_dir=${2:?"InstallVersenvScript: install_dir is empty"}
   # vars
   local download_path="${install_dir:?}/${versenv_script_name:?}"
+  local staged_path
   # main
-  DownloadURL "https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/${versenv_script_name:?}" "${download_path:?}"
-  chmod +x "${download_path:?}"
+  # Download next to the destination and rename it, so that a failed download never leaves a broken script.
+  staged_path=$(mktemp "${install_dir:?}/.${versenv_script_name:?}.XXXXXX")
+  if ! DownloadURL "https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/${versenv_script_name:?}" "${staged_path:?}"; then
+    rm -f "${staged_path:?}"
+    LogshError "failed to download ${versenv_script_name:?}"
+    return 1
+  fi
+  # mktemp creates the file with mode 600: give it the mode of a new executable under the umask.
+  chmod "$(printf '%o' "$((0777 & ~$(umask)))")" "${staged_path:?}"
+  mv -f "${staged_path:?}" "${download_path:?}"
 }
 
 Main() {

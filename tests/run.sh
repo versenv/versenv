@@ -8,4 +8,5 @@ err=0
 ./common_section_test.sh || err=$((err + 1))
 ./verify_test.sh || err=$((err + 1))
 ./update_test.sh || err=$((err + 1))
+./self_update_test.sh || err=$((err + 1))
 exit "${err}"
