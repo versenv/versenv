@@ -1,72 +1,48 @@
 <!-- markdownlint-disable MD013 -->
-# [`versenv`](https://github.com/versenv/versenv) - Environment variable oriented version control tool
+# [`versenv`](https://github.com/versenv/versenv) - Pin and verify the versions of CLI tools per repository
 
-[![license](https://img.shields.io/github/license/versenv/versenv)](LICENSE)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![sh-test](https://github.com/versenv/versenv/actions/workflows/sh-test.yml/badge.svg?branch=main&event=push)](https://github.com/versenv/versenv/actions/workflows/sh-test.yml?query=branch%3Amain)
 [![shellcheck](https://github.com/versenv/versenv/actions/workflows/shellcheck.yml/badge.svg?branch=main&event=push)](https://github.com/versenv/versenv/actions/workflows/shellcheck.yml?query=branch%3Amain)
 
-`versenv` is a set of wrapper scripts to simplify the installation and versioning of executables such as kubectl, Terraform and Packer.
+`versenv` is a set of bash scripts, one for each CLI tool such as kubectl, Terraform and Helm. Commit the scripts to your repository and set `<TOOL>_VERSION`: each script downloads that version, verifies it against a sha256 recorded in this repository, and runs it as the tool itself.
 
 Are you suffering from any of these problems?
 
-- Different versions of kubectl should be used for each participating project.
-- Different team members have different versions of kubectl installed in their environment.
-- You have to explain to each person how to install the correct version of kubectl.
-- Even if you explain it, they don't always install the correct version of kubectl.
+- Each project needs its own version of kubectl.
+- Your team members have different versions of kubectl installed.
+- You have to explain to each person how to install the right version of kubectl.
+- Even if you explain it, they don't always install the right version.
 - You have the same problems with terraform, packer, etc.
 
 If so, `versenv` solves them.
 
-Each wrapper script provided by `versenv` automatically downloads the executable file that the version specified by the environment variable and executes, and behaves like each command.
+## Supported tools
 
-`versenv` supports the following:
+| category                   | scripts                                                                                                                                                                                                                                                                |
+|:---------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Infrastructure as code     | [`terraform`](https://www.terraform.io/), [`tflint`](https://github.com/terraform-linters/tflint), [`packer`](https://www.packer.io/)                                                                                                                                  |
+| Kubernetes and cloud       | [`kubectl`](https://kubernetes.io/docs/reference/kubectl/), [`helm`](https://github.com/helm/helm), [`stern`](https://github.com/stern/stern), [`eksctl`](https://github.com/eksctl-io/eksctl), [`aws`](https://github.com/aws/aws-cli/tree/v2)                     |
+| Secrets and security       | [`sops`](https://github.com/getsops/sops), [`gitleaks`](https://github.com/gitleaks/gitleaks)                                                                                                                                                                         |
+| Protocol Buffers           | [`buf`](https://github.com/bufbuild/buf), [`protoc`](https://github.com/protocolbuffers/protobuf)                                                                                                                                                                     |
+| Databases                  | [`migrate`](https://github.com/golang-migrate/migrate), [`hammer`](https://github.com/daichirata/hammer), [`ddlctl`](https://github.com/hakadoriya/ddlctl)                                                                                                            |
+| Go                         | [`golangci-lint`](https://github.com/golangci/golangci-lint), [`goreleaser`](https://github.com/goreleaser/goreleaser), [`arcgen`](https://github.com/kunitsucom/arcgen)                                                                                              |
+| Developer tools            | [`direnv`](https://github.com/direnv/direnv), [`fzf`](https://github.com/junegunn/fzf), [`ghq`](https://github.com/x-motemen/ghq), [`sccache`](https://github.com/mozilla/sccache), [`typos`](https://github.com/crate-ci/typos)                                     |
 
-<!-- markdownlint-disable MD033 MD034 -->
-| `versenv` file                        | target                                        | download `versenv` file one-liner                                                                                                                                    |
-|:--------------------------------------|:----------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`aws`](/bin/aws)                     | https://github.com/aws/aws-cli/tree/v2        | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/aws -o ./aws && chmod +x ./aws</code></pre>                               |
-| [`buf`](/bin/buf)                     | https://github.com/bufbuild/buf               | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/buf -o ./buf && chmod +x ./buf</code></pre>                               |
-| [`direnv`](/bin/direnv)               | https://github.com/direnv/direnv              | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/direnv -o ./direnv && chmod +x ./direnv</code></pre>                      |
-| [`eksctl`](/bin/eksctl)               | https://github.com/eksctl-io/eksctl           | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/eksctl -o ./eksctl && chmod +x ./eksctl</code></pre>                      |
-| [`fzf`](/bin/fzf)                     | https://github.com/junegunn/fzf               | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/fzf -o ./fzf && chmod +x ./fzf</code></pre>                               |
-| [`ghq`](/bin/ghq)                     | https://github.com/x-motemen/ghq              | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/ghq -o ./ghq && chmod +x ./ghq</code></pre>                               |
-| [`gitleaks`](/bin/gitleaks)           | https://github.com/gitleaks/gitleaks          | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/gitleaks -o ./gitleaks && chmod +x ./gitleaks</code></pre>                |
-| [`golangci-lint`](/bin/golangci-lint) | https://github.com/golangci/golangci-lint     | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/golangci-lint -o ./golangci-lint && chmod +x ./golangci-lint</code></pre> |
-| [`goreleaser`](/bin/goreleaser)       | https://github.com/goreleaser/goreleaser      | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/goreleaser -o ./goreleaser && chmod +x ./goreleaser</code></pre>          |
-| [`helm`](/bin/helm)                   | https://github.com/helm/helm                  | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/helm -o ./helm && chmod +x ./helm</code></pre>                            |
-| [`kubectl`](/bin/kubectl)             | https://kubernetes.io/docs/reference/kubectl/ | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/kubectl -o ./kubectl && chmod +x ./kubectl</code></pre>                   |
-| [`migrate`](/bin/migrate)             | https://github.com/golang-migrate/migrate     | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/migrate -o ./migrate && chmod +x ./migrate</code></pre>                   |
-| [`packer`](/bin/packer)               | https://www.packer.io/                        | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/packer -o ./packer && chmod +x ./packer</code></pre>                      |
-| [`protoc`](/bin/protoc)               | https://github.com/protocolbuffers/protobuf   | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/protoc -o ./protoc && chmod +x ./protoc</code></pre>                      |
-| [`sccache`](/bin/sccache)             | https://github.com/mozilla/sccache            | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/sccache -o ./sccache && chmod +x ./sccache</code></pre>                   |
-| [`sops`](/bin/sops)                   | https://github.com/getsops/sops               | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/sops -o ./sops && chmod +x ./sops</code></pre>                            |
-| [`stern`](/bin/stern)                 | https://github.com/stern/stern                | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/stern -o ./stern && chmod +x ./stern</code></pre>                         |
-| [`terraform`](/bin/terraform)         | https://www.terraform.io/                     | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/terraform -o ./terraform && chmod +x ./terraform</code></pre>             |
-| [`tflint`](/bin/tflint)               | https://github.com/terraform-linters/tflint   | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/tflint -o ./tflint && chmod +x ./tflint</code></pre>                      |
-| [`typos`](/bin/typos)                 | https://github.com/crate-ci/typos             | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/typos -o ./typos && chmod +x ./typos</code></pre>                         |
-
-<details><summary>Other</summary>
-
-| `versenv` file          | target                               | download `versenv` file one-liner                                                                                                               |
-|:------------------------|:-------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`arcgen`](/bin/arcgen) | https://github.com/kunitsucom/arcgen | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/arcgen -o ./arcgen && chmod +x ./arcgen</code></pre> |
-| [`ddlctl`](/bin/ddlctl) | https://github.com/hakadoriya/ddlctl | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/ddlctl -o ./ddlctl && chmod +x ./ddlctl</code></pre> |
-| [`hammer`](/bin/hammer) | https://github.com/daichirata/hammer | <pre><code>curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/hammer -o ./hammer && chmod +x ./hammer</code></pre> |
-
-</details>
-<!-- markdownlint-enable -->
-<!-- markdownlint-disable MD013 -->
+Each name links to the upstream project. The scripts are in [`bin/`](/bin).
 
 ## HOW TO USE
 
-Download any wrapper script provided by `versenv`:
+Download a script, for example `kubectl`, into your repository:
 
 ```console
 $ curl --tlsv1.2 -#fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/kubectl -o ./kubectl && chmod +x ./kubectl
 ########################################################################################## 100.0%
 ```
 
-Set the environment variable `COMMAND_VERSION` (e.g. `KUBECTL_VERSION`, `TERRAFORM_VERSION`) and run the script.
+Replace `kubectl` with any script in [Supported tools](#supported-tools), or install several at once with [`install.sh`](#installsh).
+
+Set `<TOOL>_VERSION` and run the script. `<TOOL>` is the name of the script in upper case, with `-` replaced by `_`, such as `KUBECTL_VERSION` or `GOLANGCI_LINT_VERSION`.
 
 ```console
 $ # Automatically downloads the specified version, verifies it against the checksum table in the script, and executes it.
@@ -94,16 +70,14 @@ $ KUBECTL_VERSION=1.23.5 ./kubectl version --client
 
 ## Best Practices
 
-I recommend using `versenv` with [`direnv`](https://github.com/direnv/direnv).
-
-Specify the versions of each command in the `.envrc` file and git commit it in the DevOps repository. This will ensure that the same version of the command is executed in the DevOps repository.
+Use `versenv` with [`direnv`](https://github.com/direnv/direnv). Put the scripts in a `bin` directory of your repository, set the versions in `.envrc`, and commit both. Everyone who works in the repository then runs the same versions.
 
 ```console
-$ # Create a bin directory in the root of the DevOps repository and install the scripts there.
+$ # Install the scripts into the bin directory at the root of the repository.
 $ cd "$(git rev-parse --show-toplevel)"
 $ curl --tlsv1.2 -fLRSs https://raw.githubusercontent.com/versenv/versenv/HEAD/install.sh | VERSENV_SCRIPTS=kubectl,terraform VERSENV_PATH=./bin bash
 
-$ # Specify the versions of each command in .envrc
+$ # Set the versions in .envrc.
 $ cat <<'EOF' > .envrc
 export PATH="$(git rev-parse --show-toplevel)/bin:$PATH"
 export KUBECTL_VERSION=1.37.3
@@ -113,20 +87,20 @@ $ direnv allow .
 direnv: loading ~/go/src/github.com/dummy/devops/.envrc
 direnv: export +KUBECTL_VERSION +TERRAFORM_VERSION ~PATH
 
-$ # Verify that each command is executed with the specified version.
+$ # Each command runs the version in .envrc.
 $ kubectl version --client
 Client Version: v1.37.3
 Kustomize Version: v5.8.1
 $ terraform version
 Terraform v1.17.2
-on darwin_amd64
+on darwin_arm64
 ```
 
 ## Features
 
-### common features
+### Switch versions per command
 
-- Each wrapper script automatically downloads the executable file that the version specified by the environment variable and executes, and behaves like each command.
+- Each script runs the version that `<TOOL>_VERSION` names, so a command can use another version than the one in `.envrc`.
   - e.g.
 
     ```console
@@ -194,13 +168,13 @@ on darwin_amd64
 
     ```console
     $ curl --tlsv1.2 -fLRSs https://raw.githubusercontent.com/versenv/versenv/HEAD/install.sh | VERSENV_SCRIPTS=kubectl,terraform VERSENV_PATH=./bin bash
-    2022-04-18T10:32:36+09:00 [   NOTICE] Start downloading versenv scripts (kubectl terraform) to ./bin
-    2022-04-18T10:32:36+09:00 [     INFO] $ mkdir -p ./bin
-    2022-04-18T10:32:37+09:00 [     INFO] $ curl --tlsv1.2 --connect-timeout 2 --progress-bar -fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/terraform -o ./bin/terraform
-    ########################################################################################## 100.0%
-    2022-04-18T10:32:36+09:00 [     INFO] $ curl --tlsv1.2 --connect-timeout 2 --progress-bar -fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/kubectl -o ./bin/kubectl
-    ########################################################################################## 100.0%
-    2022-04-11T04:03:01+09:00 [   NOTICE] Complete!
+    2026-12-08T11:01:19+09:00 [   NOTICE] Start downloading versenv scripts (kubectl terraform) to ./bin
+    2026-12-08T11:01:19+09:00 [     INFO] $ mkdir -p ./bin
+    2026-12-08T11:01:19+09:00 [     INFO] $ curl --tlsv1.2 --connect-timeout 2 --progress-bar -fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/kubectl -o ./bin/.kubectl.XXXXXX
+    ######################################################################## 100.0%
+    2026-12-08T11:01:20+09:00 [     INFO] $ curl --tlsv1.2 --connect-timeout 2 --progress-bar -fLR https://raw.githubusercontent.com/versenv/versenv/HEAD/bin/terraform -o ./bin/.terraform.XXXXXX
+    ######################################################################## 100.0%
+    2026-12-08T11:01:21+09:00 [   NOTICE] Complete!
     ```
 
 ### `versenv self-update`
