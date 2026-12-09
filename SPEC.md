@@ -16,7 +16,7 @@ This document records the design decisions of versenv. The comments in the code 
 ### Why
 
 - A script downloads a program and runs it. A script that trusts upstream runs whatever upstream serves, even after the distribution or its signing key is compromised.
-- In December 2026, credentials of HashiCorp's release automation were reported stolen (`issues/2026-12-08-01-24-feat-verify-checksum-of-downloaded-binaries.md`). A release signed with a stolen key passes signature verification, so a signature alone does not protect users.
+- In December 2026, credentials of HashiCorp's release automation were reported stolen (`issues/completed/2026-12-08-01-24-feat-verify-checksum-of-downloaded-binaries.md`). A release signed with a stolen key passes signature verification, so a signature alone does not protect users.
 - So a script runs only what matches a checksum recorded in this repository, and runs a new version only after it has been public for a while.
 
 ### Trust model
