@@ -44,6 +44,6 @@ jobs:
           ================================================================
           DEBUG_DOC
       # ref: https://github.com/crate-ci/typos
-      - uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
       # ref: https://github.com/streetsidesoftware/cspell-action
-      - uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39 # v9.3.0
+      - uses: streetsidesoftware/cspell-action@8b9cb07fd664a567beafb195df6be8dd0e0aa510 # v10.0.0
